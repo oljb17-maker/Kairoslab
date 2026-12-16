@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>KAIROS — Universal Prompt Studio</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="KAIROS Universal Prompt Studio 4.0 — FLUX Edition. Ensambla prompts de cambio de vestuario para FLUX.2 Klein en Draw Things. Sin IA, sin servidores, sin conexión.">
+<meta name="description" content="KAIROS Universal Prompt Studio 5.0 — FLUX Edition. Ensambla prompts de cambio de vestuario para FLUX.2 Klein en Draw Things. Sin IA, sin servidores, sin conexión.">
 <meta name="theme-color" content="#000000">
 <meta name="color-scheme" content="dark">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -177,6 +177,7 @@ details pre{margin:8px 0 0;white-space:pre-wrap;word-break:break-word;font:13px/
   .wordmark{font-size:38px}
   .btn{padding:0 10px;font-size:14px}
 }
+select{width:100%;min-height:48px;background:var(--surface);color:var(--ivory);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font:16px var(--sans);margin:0 0 12px} .profiles{border:1px solid var(--line);padding:16px;border-radius:16px;margin-bottom:18px} .profiles label{margin-top:6px}
 </style>
 </head>
 <body>
@@ -185,13 +186,19 @@ details pre{margin:8px 0 0;white-space:pre-wrap;word-break:break-word;font:13px/
   <header class="brand">
     <h1 class="wordmark">KAIROS</h1>
     <p class="sub">UNIVERSAL PROMPT STUDIO</p>
-    <p class="ver">Versión 4.0 — FLUX EDITION</p>
+    <p class="ver">Versión 5.0 — FLUX EDITION</p>
     <div class="rule" aria-hidden="true"></div>
   </header>
 
   <!-- ESTUDIO -->
   <section class="view" id="view-studio">
-    <label class="field" for="desc">Descripción del vestuario (en inglés)</label>
+    <div class="profiles">
+<label class="field" for="workMode">Modo de trabajo</label><select id="workMode"><option value="fashion">Outfit Transfer</option><option value="restore">Photo Restoration</option></select>
+<label class="field" for="camera">Cámara virtual</label><select id="camera"><option value="sony">Sony Alpha 9 III</option><option value="hasselblad">Hasselblad X2D II 100C</option></select>
+<label class="field" for="lens">Lente virtual</label><select id="lens"></select>
+<label class="field" for="lighting">Iluminación</label><select id="lighting"><option value="original">Original</option><option value="champagne">KAIROS Editorial Champagne</option><option value="cinematic">Cinematográfica</option><option value="natural">Luz natural suave</option></select>
+<p class="hint">Perfiles estéticos para FLUX; la resolución se configura en Draw Things.</p></div>
+<div id="outfitFields"><label class="field" for="desc">Descripción del vestuario (en inglés)</label>
     <textarea id="desc" lang="en" autocapitalize="sentences" autocomplete="off" spellcheck="true"
       placeholder="Ej.: a fitted black wool blazer over a white silk shirt, tailored charcoal trousers, polished leather loafers"></textarea>
     <p class="hint">Escribí solo la prenda. El resto del prompt se arma solo.</p>
@@ -200,7 +207,7 @@ details pre{margin:8px 0 0;white-space:pre-wrap;word-break:break-word;font:13px/
       <button class="btn btn-line" id="btnClear" type="button">Limpiar descripción</button>
       <button class="btn btn-line" id="btnSave" type="button">Guardar vestuario</button>
     </div>
-    <button class="btn btn-gold" id="btnGen" type="button">Generar prompt</button>
+    </div><button class="btn btn-gold" id="btnGen" type="button">Generar prompt</button>
 
     <article class="out" id="outPositive">
       <div class="out-head">
@@ -259,7 +266,9 @@ details pre{margin:8px 0 0;white-space:pre-wrap;word-break:break-word;font:13px/
     <h3 class="sec">Plantilla negativa</h3>
     <textarea class="tpl" id="tplNegative" spellcheck="false" autocapitalize="off" aria-label="Plantilla negativa"></textarea>
 
-    <div class="stack" style="margin-top:18px">
+    <h3 class="sec">Restauración — positivo</h3><textarea class="tpl" id="restPositive" spellcheck="false" aria-label="Restauración positivo"></textarea>
+<h3 class="sec">Restauración — negativo</h3><textarea class="tpl" id="restNegative" spellcheck="false" aria-label="Restauración negativo"></textarea>
+<div class="stack" style="margin-top:18px">
       <button class="btn btn-gold" id="btnSaveTpl" type="button">Guardar plantillas</button>
       <button class="btn btn-danger btn-full" id="btnRestore" type="button">Restaurar plantillas originales</button>
     </div>
@@ -321,6 +330,10 @@ Soft natural skin texture, balanced skin tones, subtle professional photographic
 
   var DEFAULT_NEGATIVE = `Altered facial identity, different face, altered facial features, modified body proportions, exaggerated anatomy, body reshaping, altered body size, increased body size, decreased body size, weight gain, weight loss, increased body volume, reduced body volume, altered height, increased height, decreased height, elongated body, shortened body, modified physical build, enlarged or reduced waist, altered hip width, altered shoulder width, increased or decreased limb thickness, anatomical compression, anatomical stretching, altered skin tone, artificial skin, plastic skin, modified hairstyle, different hair color, altered expression, changed pose, changed background, altered lighting, incorrect perspective, deformed hands, extra fingers, missing fingers, extra limbs, asymmetrical eyes, distorted anatomy, unrealistic fabric, incorrect garment design, unwanted transparency, blurry details, low resolution, excessive retouching, oversaturation, compression artifacts, cartoon, CGI, watermark.`;
 
+  var REST_POS = "Restore and professionally enhance the original reference photograph.\n\nImprove image sharpness, optical clarity, focus, exposure, brightness, contrast, white balance, dynamic range and fine photographic details.\n\nPreserve the subject’s exact original facial identity, age, skin tone, facial expression, hairstyle, hair color, body size, body volume, height, natural anatomy and anatomical proportions.\n\nPreserve the original clothing, accessories, pose, background, environment, objects, camera angle, perspective, framing and aspect ratio.\n\nProfessional Hasselblad X2D II 100C medium-format photographic aesthetic, Hasselblad XCD 35-100mm f/2.8-4 E lens, exceptional optical clarity, refined microcontrast, natural skin texture, accurate color reproduction, rich tonal depth, realistic fabric textures, delicate highlight transitions, balanced exposure, soft professional lighting adapted to the original environment and realistic shadows.\n\nSubtle high-end professional photographic retouching, authentic natural appearance, high-resolution photorealistic photography, 4K-quality photographic detail.\n\nRestore and enhance the photograph without altering its original visual identity or composition.";
+  var REST_NEG = "Distorted face, altered facial identity, modified facial features, altered age, changed facial expression, exaggerated anatomy, altered body proportions, body reshaping, altered body size, increased or decreased body weight, altered height, altered body volume, warped body, anatomical distortion, extra limbs, extra fingers, missing fingers, deformed hands, altered skin tone, plastic skin, wax skin, artificial skin texture, excessive skin smoothing, altered hairstyle, changed hair color, changed clothing, changed pose, changed background, altered perspective, incorrect lighting, unnatural shadows, excessive sharpening, oversaturation, overexposure, underexposure, CGI, doll, anime, cartoon, low quality, blurry details, compression artifacts, overprocessed image, excessive retouching, artificial HDR, watermark.";
+  var CAMERAS = {sony:{name:"Sony Alpha 9 III", lenses:[["Sony FE 24-70mm f/2.8 GM II","professional photographic clarity"],["Sony FE 85mm f/1.4 GM II","natural portrait perspective, soft bokeh"],["Sony FE 50mm f/1.2 GM","cinematic optical aesthetic, delicate highlights"],["Sony FE 90mm f/2.8 Macro G OSS","precise texture definition"]]},hasselblad:{name:"Hasselblad X2D II 100C",lenses:[["Hasselblad XCD 35-100mm f/2.8-4 E","medium-format aesthetic, refined microcontrast"],["Hasselblad XCD 90mm f/2.5 V","natural portrait perspective, delicate tonal transitions"],["Hasselblad XCD 55mm f/2.5 V","natural perspective, balanced depth of field"],["Hasselblad XCD 38mm f/2.5 V","environmental photography, natural spatial depth"]]}};
+  var LIGHTS={original:"Preserve original lighting direction, intensity and shadows; enhance exposure subtly without relighting.",champagne:"Apply soft champagne editorial lighting, warm neutral tones and realistic shadows while retaining the original background.",cinematic:"Apply cinematic lighting, controlled highlights and realistic shadows while retaining the original background.",natural:"Apply soft natural diffused lighting and realistic shadows while retaining the original background."};
   /* ---------- Utilidades ---------- */
   var KEYS = {
     templates: 'kairos.v4.templates',
@@ -473,7 +486,34 @@ Soft natural skin texture, balanced skin tones, subtle professional photographic
   setClampToggle($('#posText'), $('#togglePos'));
   setClampToggle($('#negText'), $('#toggleNeg'));
 
-  function renderNegative() { $('#negText').textContent = templates.negative; }
+  var restoration=read('kairos.v5.restoration',{positive:REST_POS,negative:REST_NEG});
+  if(!restoration || typeof restoration.positive!=='string' || typeof restoration.negative!=='string') restoration={positive:REST_POS,negative:REST_NEG};
+  var prefs=read('kairos.v5.profiles',{mode:'fashion',camera:'sony',lens:0,lighting:'original'}) || {};
+  function invalidate(){current=null;$('#btnCopyPos').disabled=true;$('#posText').textContent='Genera un nuevo prompt.';$('#posText').classList.add('empty');$('#posTag').textContent='';$('#togglePos').hidden=true;}
+  function lenses(index){var el=$('#lens');el.textContent='';CAMERAS[$('#camera').value].lenses.forEach(function(l,i){el.appendChild(h('option',{value:String(i)},l[0]));});el.value=String(index||0);if(!el.value)el.value='0';}
+  function mode(){return $('#workMode').value;}
+  function activeNegative(){var n=mode()==='restore'?restoration.negative:templates.negative;return $('#lighting').value==='original'?n:n.replace(/(?:altered lighting|incorrect lighting),?\s*/gi,'');}
+  function renderNegative(){ $('#negText').textContent=activeNegative(); }
+  function syncProfiles(){ $('#outfitFields').hidden=mode()==='restore';write('kairos.v5.profiles',{mode:mode(),camera:$('#camera').value,lens:Number($('#lens').value),lighting:$('#lighting').value});invalidate();renderNegative();}
+  $('#workMode').value=prefs.mode==='restore'?'restore':'fashion';
+  $('#camera').value=CAMERAS[prefs.camera]?prefs.camera:'sony';
+  $('#lighting').value=LIGHTS[prefs.lighting]?prefs.lighting:'original';
+  lenses(prefs.lens);
+  $('#camera').addEventListener('change',function(){lenses(0);syncProfiles();});
+  ['workMode','lens','lighting'].forEach(function(id){$('#'+id).addEventListener('change',syncProfiles);});
+  descEl.addEventListener('input',invalidate);
+  function assemble(base,desc,cam,lensIdx,light,work){
+    var lens=CAMERAS[cam].lenses[lensIdx];
+    var pair=CAMERAS[cam].name+', '+lens[0];
+    var out=base.replace(/Sony Alpha 9 III, Sony FE 24-70mm f\/2\.8 GM II|Hasselblad X2D II 100C medium-format photographic aesthetic, Hasselblad XCD 35-100mm f\/2\.8-4 E lens/g,pair);
+    if(out.indexOf(pair)===-1)out+='\n\n'+pair;
+    if(light!=='original'){
+      out=out.replace('lighting direction, light intensity, shadows, ','').replace('soft professional lighting adapted to the original environment and realistic shadows','professional lighting adapted to the selected lighting profile');
+      if(work==='fashion')out=out.replace('Modify only the subject’s clothing.','Modify the subject’s clothing and the selected lighting only.').replace('Maintain every original visual element except the requested clothing. Only modify the garment and its corresponding fabric details, folds, textures and shadows.','Maintain every original visual element except the requested clothing and selected lighting. Preserve the background and pose.');
+    }
+    return out.split(TOKEN).join(desc)+'\n\n'+lens[1]+'. '+LIGHTS[light]+' Preserve original framing, perspective and background; do not crop or replace the scene.';
+  }
+  syncProfiles();
 
   function showPositive(text) {
     var el = $('#posText');
@@ -486,12 +526,13 @@ Soft natural skin texture, balanced skin tones, subtle professional photographic
 
   $('#btnGen').addEventListener('click', function () {
     var desc = normalize(descEl.value);
-    if (!desc) {
+    if (!desc && mode()==='fashion') {
       toast('Escribí la descripción del vestuario.', 'error');
       descEl.focus();
       return;
     }
-    var positive = templates.positive.split(TOKEN).join(desc);
+    if(mode()==='restore')desc='Restauración fotográfica';
+    var positive=assemble(mode()==='restore'?restoration.positive:templates.positive,desc,$('#camera').value,Number($('#lens').value),$('#lighting').value,mode());
     current = { desc: desc, positive: positive };
     showPositive(positive);
     pushHistory(desc, positive);
@@ -506,11 +547,12 @@ Soft natural skin texture, balanced skin tones, subtle professional photographic
     copyWith(this, current.positive, 'Prompt positivo copiado');
   });
   $('#btnCopyNeg').addEventListener('click', function () {
-    copyWith(this, templates.negative, 'Prompt negativo copiado');
+    copyWith(this, activeNegative(), 'Prompt negativo copiado');
   });
 
   $('#btnClear').addEventListener('click', function () {
     descEl.value = '';
+    invalidate();
     write(KEYS.draft, '');
     descEl.focus();
     toast('Descripción limpiada');
@@ -529,6 +571,7 @@ Soft natural skin texture, balanced skin tones, subtle professional photographic
 
   /* ---------- Biblioteca ---------- */
   function useOutfit(desc) {
+    $('#workMode').value='fashion';syncProfiles();
     descEl.value = desc;
     write(KEYS.draft, desc);
     go('studio');
@@ -563,7 +606,7 @@ Soft natural skin texture, balanced skin tones, subtle professional photographic
   function libraryJson() {
     return JSON.stringify({
       app: 'KAIROS Universal Prompt Studio',
-      version: '4.0',
+      version: '5.0',
       type: 'wardrobe-library',
       exportedAt: new Date().toISOString(),
       items: library
@@ -627,7 +670,7 @@ Soft natural skin texture, balanced skin tones, subtle professional photographic
   /* ---------- Historial ---------- */
   function pushHistory(desc, positive) {
     if (history.length && history[0].desc === desc && history[0].positive === positive) return;
-    history.unshift({ id: uid(), desc: desc, positive: positive, createdAt: Date.now() });
+    history.unshift({ id: uid(), desc: desc, positive: positive, createdAt: Date.now(), mode:mode(), camera:$('#camera').value, lens:$('#lens').value, lighting:$('#lighting').value });
     if (history.length > HISTORY_MAX) history = history.slice(0, HISTORY_MAX);
     write(KEYS.history, history);
     renderHistory();
@@ -654,7 +697,7 @@ Soft natural skin texture, balanced skin tones, subtle professional photographic
         h('p', { class: 'row-text clamp3' }, item.desc),
         h('div', { class: 'row-actions' },
           copyBtn,
-          h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: function () { useOutfit(item.desc); } }, 'Usar'),
+          h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: function () { if(item.mode==='restore'){ $('#workMode').value='restore'; if(CAMERAS[item.camera])$('#camera').value=item.camera; lenses(item.lens); if(LIGHTS[item.lighting])$('#lighting').value=item.lighting;syncProfiles();go('studio'); } else useOutfit(item.desc); } }, 'Usar'),
           h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: function () { removeHistory(item.id); } }, 'Eliminar')
         ),
         h('details', null,
@@ -677,6 +720,7 @@ Soft natural skin texture, balanced skin tones, subtle professional photographic
   function fillSettings() {
     $('#tplPositive').value = templates.positive;
     $('#tplNegative').value = templates.negative;
+    $('#restPositive').value=restoration.positive;$('#restNegative').value=restoration.negative;
   }
 
   $('#btnSaveTpl').addEventListener('click', function () {
@@ -687,7 +731,10 @@ Soft natural skin texture, balanced skin tones, subtle professional photographic
       return;
     }
     if (!neg) { toast('La plantilla negativa no puede estar vacía.', 'error'); return; }
-    templates = { positive: pos, negative: neg };
+    if(!$('#restPositive').value.trim()||!$('#restNegative').value.trim()){toast('Las plantillas de restauración no pueden estar vacías.','error');return;}
+    restoration={positive:$('#restPositive').value.trim(),negative:$('#restNegative').value.trim()};
+    if(!write('kairos.v5.restoration',restoration))return;
+    templates = { positive: pos, negative: neg };invalidate();
     if (write(KEYS.templates, templates)) {
       renderNegative();
       toast('Plantillas guardadas');
@@ -698,6 +745,7 @@ Soft natural skin texture, balanced skin tones, subtle professional photographic
     if (!window.confirm('¿Restaurar las plantillas originales? Se pierden tus cambios.')) return;
     templates = { positive: DEFAULT_POSITIVE, negative: DEFAULT_NEGATIVE };
     remove(KEYS.templates);
+    restoration={positive:REST_POS,negative:REST_NEG};remove('kairos.v5.restoration');invalidate();
     fillSettings();
     renderNegative();
     toast('Plantillas originales restauradas');
