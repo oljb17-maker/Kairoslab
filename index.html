@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>KAIROS — Universal Prompt Studio</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="KAIROS Universal Prompt Studio 5.1 — FLUX Edition. Ensambla prompts de cambio de vestuario para FLUX.2 Klein en Draw Things. Sin IA, sin servidores, sin conexión.">
+<meta name="description" content="KAIROS Universal Prompt Studio 5.2 — FLUX Edition. Ensambla prompts de cambio de vestuario para FLUX.2 Klein en Draw Things. Sin IA, sin servidores, sin conexión.">
 <meta name="theme-color" content="#000000">
 <meta name="color-scheme" content="dark">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -187,7 +187,7 @@ select{width:100%;min-height:48px;background:var(--surface);color:var(--ivory);b
   <header class="brand">
     <h1 class="wordmark">KAIROS</h1>
     <p class="sub">UNIVERSAL PROMPT STUDIO</p>
-    <p class="ver">Versión 5.1 — FLUX EDITION</p>
+    <p class="ver">Versión 5.2 — FLUX EDITION</p>
     <div class="rule" aria-hidden="true"></div>
   </header>
 
@@ -204,7 +204,16 @@ select{width:100%;min-height:48px;background:var(--surface);color:var(--ivory);b
 <button class="btn btn-ghost btn-sm" id="editScene" hidden>Editar escenario guardado</button> <button class="btn btn-danger btn-sm" id="deleteScene" hidden>Eliminar escenario</button>
 <label class="field" for="lighting">Iluminación</label><select id="lighting"><option value="original">Original</option><option value="champagne">KAIROS Editorial Champagne</option><option value="cinematic">Cinematográfica</option><option value="natural">Luz natural suave</option></select>
 <p class="hint">Perfiles estéticos para FLUX; la resolución se configura en Draw Things.</p></div>
-<div id="outfitFields"><label class="field" for="desc">Descripción del vestuario (en inglés)</label>
+<div id="outfitFields">
+<label class="field" for="side">Vista del vestuario</label>
+<select id="side" aria-describedby="sideHelp">
+<option value="original">Original (según la foto)</option>
+<option value="front">Parte frontal</option>
+<option value="back">Parte trasera</option>
+<option value="angle">Tres cuartos trasera</option>
+</select>
+<p class="hint" id="sideHelp" aria-live="polite"></p>
+<label class="field" for="desc">Descripción del vestuario (en inglés)</label>
     <textarea id="desc" lang="en" autocapitalize="sentences" autocomplete="off" spellcheck="true"
       placeholder="Ej.: a fitted black wool blazer over a white silk shirt, tailored charcoal trousers, polished leather loafers"></textarea>
     <p class="hint">Escribí solo la prenda. El resto del prompt se arma solo.</p>
@@ -518,16 +527,28 @@ Soft natural skin texture, balanced skin tones, subtle professional photographic
 
   function invalidate(){current=null;$('#btnCopyPos').disabled=true;$('#posText').textContent='Genera un nuevo prompt.';$('#posText').classList.add('empty');$('#posTag').textContent='';$('#togglePos').hidden=true;}
   function lenses(index){var el=$('#lens');el.textContent='';CAMERAS[$('#camera').value].lenses.forEach(function(l,i){el.appendChild(h('option',{value:String(i)},l[0]+' ('+LENS_HELP[$('#camera').value][i]+')'));});el.value=String(index||0);if(!el.value)el.value='0';}
+  var views={
+    original:['Original','Conserva la vista de la foto sin añadir instrucciones de orientación.',''],
+    front:['Frontal','Para fotos de frente. Coloca el escote, los botones y los estampados delanteros donde correspondan.','The garment is seen from the front. Show only visible front details as described. Keep rear closures and back panels on the back.'],
+    back:['Trasera','Para fotos de espalda. Respeta las costuras y los cierres traseros sin trasladar detalles del frente.','The garment is seen from behind. Render the back panel and any specified rear seams or closures. Keep front graphics, necklines and buttons on the unseen front.'],
+    angle:['Tres cuartos trasera','Para fotos de espalda con el torso girado, como una selfie en el espejo. Respeta el giro y el perfil visible.','Keep the rear three-quarter view and existing torso twist. Show the back and visible side of each garment, with continuous side seams. Show front details only where actually visible. Preserve any mirror reflection and phone position.']
+  };
+  function validView(id){return Object.prototype.hasOwnProperty.call(views,id)?id:'original';}
+  function viewPrompt(){
+    var instruction=views[$('#side').value][2];
+    return instruction ? instruction+' Preserve the exact source pose, body proportions, head direction and viewing angle. Fit the garment to the existing pose without turning the person. If the garment description omits the visible side, use matching fabric and minimal construction without adding decorations.\n\n' : '';
+  }
+  $('#side').value=validView(prefs.side);
   function mode(){return $('#workMode').value;}
   function activeNegative(){var n=mode()==='restore'?restoration.negative:templates.negative;if($('#lighting').value!=='original'||$('#scene').value!=='original')n=n.replace(/(?:altered lighting|incorrect lighting|unnatural shadows),?\s*/gi,'');if($('#scene').value!=='original')n=n.replace(/(?:changed background|altered background|changed environment),?\s*/gi,'');if($('#frame').value!=='original')n=n.replace(/(?:incorrect perspective|altered perspective|changed framing),?\s*/gi,'');return n;}
   function renderNegative(){ $('#negText').textContent=activeNegative(); }
-  function syncProfiles(){sceneUI();$('#lensHelp').textContent=LENS_HELP[$('#camera').value][Number($('#lens').value)]+' · Referencia estética; el encuadre se controla por separado.'; $('#outfitFields').hidden=mode()==='restore';write('kairos.v5.profiles',{mode:mode(),camera:$('#camera').value,lens:Number($('#lens').value),lighting:$('#lighting').value,scene:$('#scene').value,frame:$('#frame').value,sceneName:$('#sceneName').value,sceneDesc:$('#sceneDesc').value});invalidate();renderNegative();}
+  function syncProfiles(){$("#sideHelp").textContent=views[$("#side").value][1];sceneUI();$('#lensHelp').textContent=LENS_HELP[$('#camera').value][Number($('#lens').value)]+' · Referencia estética; el encuadre se controla por separado.'; $('#outfitFields').hidden=mode()==='restore';write('kairos.v5.profiles',{mode:mode(),side:$('#side').value,camera:$('#camera').value,lens:Number($('#lens').value),lighting:$('#lighting').value,scene:$('#scene').value,frame:$('#frame').value,sceneName:$('#sceneName').value,sceneDesc:$('#sceneDesc').value});invalidate();renderNegative();}
   $('#workMode').value=prefs.mode==='restore'?'restore':'fashion';
   $('#camera').value=CAMERAS[prefs.camera]?prefs.camera:'sony';
   $('#lighting').value=LIGHTS[prefs.lighting]?prefs.lighting:'original';
   lenses(prefs.lens);fillScenes(prefs.scene);$('#frame').value=FRAMES.some(function(x){return x[0]===prefs.frame;})?prefs.frame:'original';$('#sceneName').value=prefs.sceneName||'';$('#sceneDesc').value=prefs.sceneDesc||'';renderScenes();
   $('#camera').addEventListener('change',function(){lenses(0);syncProfiles();});
-  ['workMode','lens','lighting','scene','frame'].forEach(function(id){$('#'+id).addEventListener('change',syncProfiles);});
+  ['workMode','side','lens','lighting','scene','frame'].forEach(function(id){$('#'+id).addEventListener('change',syncProfiles);});
   descEl.addEventListener('input',invalidate);['sceneName','sceneDesc'].forEach(function(id){$('#'+id).addEventListener('input',syncProfiles);});
   function assemble(base,desc,cam,lensIdx,light,work){
     var lens=CAMERAS[cam].lenses[lensIdx],pair=CAMERAS[cam].name+', '+lens[0]+' lens';
@@ -547,7 +568,7 @@ Soft natural skin texture, balanced skin tones, subtle professional photographic
     var lightText=changeScene?(light==='original'?'Match the original lighting character where practical, adapting direction and shadows naturally to the new scene.':LIGHTS[light].replace('while retaining the original background','appropriate to the selected scene')):LIGHTS[light];
     var sceneInstruction=changeScene?'Replace the original background and environment with: '+sceneText()+'. Integrate the subject naturally with correct scale and contact shadows.':'Preserve original background and environment.';
     var frameInstruction=changeFrame?(FRAMES.find(function(x){return x[0]===frame;})||FRAMES[0])[2]+'. Adapt camera framing without changing anatomy.':'Preserve original framing and perspective; do not crop.';
-    return out.split(TOKEN).join(desc)+'\n\n'+lens[1]+'. '+lightText+' '+sceneInstruction+' '+frameInstruction;
+    return (work==='fashion'?viewPrompt():'')+out.split(TOKEN).join(desc)+'\n\n'+lens[1]+'. '+lightText+' '+sceneInstruction+' '+frameInstruction;
   }
   syncProfiles();
 
@@ -643,7 +664,7 @@ Soft natural skin texture, balanced skin tones, subtle professional photographic
   function libraryJson() {
     return JSON.stringify({
       app: 'KAIROS Universal Prompt Studio',
-      version: '5.1',
+      version: '5.2',
       type: 'wardrobe-library',
       exportedAt: new Date().toISOString(),
       items: library
@@ -707,7 +728,7 @@ Soft natural skin texture, balanced skin tones, subtle professional photographic
   /* ---------- Historial ---------- */
   function pushHistory(desc, positive) {
     if (history.length && history[0].desc === desc && history[0].positive === positive) return;
-    history.unshift({ id: uid(), desc: desc, positive: positive, createdAt: Date.now(), mode:mode(), camera:$('#camera').value, lens:$('#lens').value, lighting:$('#lighting').value,scene:$('#scene').value,frame:$('#frame').value,sceneDesc:sceneText(),sceneName:$('#sceneName').value,negative:activeNegative() });
+    history.unshift({ id: uid(), desc: desc, positive: positive, createdAt: Date.now(), mode:mode(), side:$('#side').value, camera:$('#camera').value, lens:$('#lens').value, lighting:$('#lighting').value,scene:$('#scene').value,frame:$('#frame').value,sceneDesc:sceneText(),sceneName:$('#sceneName').value,negative:activeNegative() });
     if (history.length > HISTORY_MAX) history = history.slice(0, HISTORY_MAX);
     write(KEYS.history, history);
     renderHistory();
@@ -730,11 +751,11 @@ Soft natural skin texture, balanced skin tones, subtle professional photographic
       var copyBtn = h('button', { class: 'btn btn-line btn-sm', type: 'button' }, 'Copiar');
       copyBtn.addEventListener('click', function () { copyWith(copyBtn, item.positive, 'Prompt positivo copiado'); });
       list.appendChild(h('li', { class: 'row' },
-        h('div', { class: 'row-meta' }, fmtDate(item.createdAt)),
+        h('div', { class: 'row-meta' }, fmtDate(item.createdAt)+(item.mode==='restore'?'':' · '+views[validView(item.side)][0])),
         h('p', { class: 'row-text clamp3' }, item.desc),
         h('div', { class: 'row-actions' },
           copyBtn,
-          h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: function () { $('#workMode').value=item.mode==='restore'?'restore':'fashion';if(item.mode!=='restore'){descEl.value=item.desc;write(KEYS.draft,item.desc);}if(CAMERAS[item.camera])$('#camera').value=item.camera;lenses(item.lens);if(LIGHTS[item.lighting])$('#lighting').value=item.lighting;fillScenes(item.scene);if(item.scene==='custom'||(item.scene&&item.scene!=='original'&&$('#scene').value==='original'&&item.sceneDesc)){$('#scene').value='custom';$('#sceneDesc').value=item.sceneDesc||'';$('#sceneName').value=item.sceneName||'';}$('#frame').value=FRAMES.some(function(x){return x[0]===item.frame;})?item.frame:'original';syncProfiles();go('studio'); } }, 'Usar'),
+          h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: function () { $('#side').value=validView(item.side);$('#workMode').value=item.mode==='restore'?'restore':'fashion';if(item.mode!=='restore'){descEl.value=item.desc;write(KEYS.draft,item.desc);}if(CAMERAS[item.camera])$('#camera').value=item.camera;lenses(item.lens);if(LIGHTS[item.lighting])$('#lighting').value=item.lighting;fillScenes(item.scene);if(item.scene==='custom'||(item.scene&&item.scene!=='original'&&$('#scene').value==='original'&&item.sceneDesc)){$('#scene').value='custom';$('#sceneDesc').value=item.sceneDesc||'';$('#sceneName').value=item.sceneName||'';}$('#frame').value=FRAMES.some(function(x){return x[0]===item.frame;})?item.frame:'original';syncProfiles();go('studio'); } }, 'Usar'),
           h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: function () { removeHistory(item.id); } }, 'Eliminar')
         ),
         h('details', null,
