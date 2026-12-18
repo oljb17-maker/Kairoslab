@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>KAIROS — Universal Prompt Studio</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="KAIROS Universal Prompt Studio 5.2 — FLUX Edition. Ensambla prompts de cambio de vestuario para FLUX.2 Klein en Draw Things. Sin IA, sin servidores, sin conexión.">
+<meta name="description" content="KAIROS Universal Prompt Studio 5.3 — FLUX Edition. Ensambla prompts de cambio de vestuario para FLUX.2 Klein en Draw Things. Sin IA, sin servidores, sin conexión.">
 <meta name="theme-color" content="#000000">
 <meta name="color-scheme" content="dark">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -187,7 +187,7 @@ select{width:100%;min-height:48px;background:var(--surface);color:var(--ivory);b
   <header class="brand">
     <h1 class="wordmark">KAIROS</h1>
     <p class="sub">UNIVERSAL PROMPT STUDIO</p>
-    <p class="ver">Versión 5.2 — FLUX EDITION</p>
+    <p class="ver">Versión 5.3 — FLUX EDITION</p>
     <div class="rule" aria-hidden="true"></div>
   </header>
 
@@ -202,6 +202,7 @@ select{width:100%;min-height:48px;background:var(--surface);color:var(--ivory);b
 <label class="field" for="scene">Escenario</label><select id="scene"></select>
 <div id="customScene" hidden><label class="field" for="sceneName">Nombre del escenario</label><input id="sceneName" maxlength="80" placeholder="Ej.: Terraza mediterránea"><label class="field" for="sceneDesc">Descripción del escenario (preferiblemente en inglés)</label><textarea id="sceneDesc" rows="3" placeholder="Describe el lugar..."></textarea><div class="grid2"><button class="btn btn-line" id="saveScene">Guardar escenario</button><button class="btn btn-ghost" id="clearScene">Nuevo escenario</button></div></div>
 <button class="btn btn-ghost btn-sm" id="editScene" hidden>Editar escenario guardado</button> <button class="btn btn-danger btn-sm" id="deleteScene" hidden>Eliminar escenario</button>
+<details style="margin:16px 0" id="beauty"><summary style="cursor:pointer;font-weight:600">Cabello y maquillaje · <span id="bCount">Original</span></summary><div id="bList"></div><button type="button" class="btn btn-line btn-sm" id="bReset">Volver al original</button></details>
 <label class="field" for="lighting">Iluminación</label><select id="lighting"><option value="original">Original</option><option value="champagne">KAIROS Editorial Champagne</option><option value="cinematic">Cinematográfica</option><option value="natural">Luz natural suave</option></select>
 <p class="hint">Perfiles estéticos para FLUX; la resolución se configura en Draw Things.</p></div>
 <div id="outfitFields">
@@ -540,9 +541,38 @@ Soft natural skin texture, balanced skin tones, subtle professional photographic
   }
   $('#side').value=validView(prefs.side);
   function mode(){return $('#workMode').value;}
-  function activeNegative(){var n=mode()==='restore'?restoration.negative:templates.negative;if($('#lighting').value!=='original'||$('#scene').value!=='original')n=n.replace(/(?:altered lighting|incorrect lighting|unnatural shadows),?\s*/gi,'');if($('#scene').value!=='original')n=n.replace(/(?:changed background|altered background|changed environment),?\s*/gi,'');if($('#frame').value!=='original')n=n.replace(/(?:incorrect perspective|altered perspective|changed framing),?\s*/gi,'');return n;}
+const groups=[
+['Peinado','hairstyle','Coleta alta (despeja la cara)|high ponytail|Coleta baja (a la nuca)|low ponytail|Moño alto (recogido pulido)|sleek high bun|Moño bajo (clásico)|low chignon|Moño suelto (mechones libres)|messy bun with loose strands|Hollywood (ondas marcadas)|Hollywood waves|Playero (ondas suaves)|beach waves|Semirrecogido (media coleta)|half-up half-down|Trenza francesa (desde la raíz)|French braid|Espiga (trenzado fino)|fishtail braid|Trenzas dobles (simétricas)|twin braids|Raya central (simétrica)|loose center-parted hair|Raya lateral (asimétrica)|side-parted loose hair|Hacia atrás (frente despejada)|slicked-back hair|Bob (corte a la mandíbula)|jaw-length bob|Pixie (corte muy corto)|short pixie cut'],
+['Color','hair color','Negro (intenso)|jet black|Castaño (chocolate)|chocolate brown|Rubio (dorado)|golden blonde|Platino (frío)|platinum blonde|Cobrizo (cálido)|copper red|Balayage (puntas claras)|caramel balayage|Gris (plateado)|silver gray'],
+['Textura','hair texture','Liso (sin ondas)|straight|Ondulado (ondas suaves)|wavy|Rizado (rizos definidos)|curly|Afro (rizos pequeños)|tightly coiled'],
+['Longitud','hair length','Corto (mandíbula)|chin length|Medio (hombros)|shoulder length|Largo (media espalda)|mid-back length|Extralargo (cintura)|waist length'],
+['Volumen','hair volume','Bajo (pegado a la raíz)|flat roots|Medio (natural)|moderate volume|Alto (raíces elevadas)|lifted roots and full volume'],
+['Acabado','hair finish','Natural (brillo suave)|natural sheen|Pulido (brillo uniforme)|polished glossy finish|Húmedo (efecto mojado)|wet look|Mate (sin brillo)|matte finish'],
+['Maquillaje','makeup','Natural (tonos neutros)|subtle nude makeup|Glamour (ojos definidos)|soft glam makeup with defined eyes|Editorial (color gráfico)|graphic editorial makeup|Ahumado (ojos oscuros)|smoky eyes and neutral lips|Vintage (labios rojos)|winged eyeliner and red lips|Sin maquillaje (piel natural)|bare face without makeup']];
+const fields=groups.map(([title,key,data],i)=>{
+ const el=document.createElement('select'),label=document.createElement('label');
+ el.id=label.htmlFor='beauty'+i;label.className='field';label.textContent=title;
+ const opts=data.split('|'),storage='kairos.beauty.'+i;
+ let saved=read(storage,[]);
+ function fill(v){
+ el.replaceChildren(new Option('Original (sin cambios)',''));
+ for(let j=0;j<opts.length;j+=2)el.add(new Option(opts[j],opts[j+1]));
+ saved.forEach(x=>el.add(new Option(x+' (personalizado)',x)));
+ if(v&&!Array.from(el.options).some(o=>o.value===v))el.add(new Option(v,v));
+ el.value=v||'';}
+ const add=h('button',{type:'button',class:'btn btn-ghost btn-sm',onclick:()=>{
+ const x=normalize(prompt(title+' en inglés para FLUX'));if(!x)return;
+ if(!Array.from(el.options).some(o=>o.value===x)){saved.push(x);write(storage,saved)}
+ fill(x);syncProfiles()}},'+ Personalizar');
+ const del=h('button',{type:'button',class:'btn btn-ghost btn-sm',onclick:()=>{saved=saved.filter(x=>x!==el.value);write(storage,saved);fill('');syncProfiles()}},'Eliminar');
+ $('#bList').append(label,el,add,del);fill((prefs.beauty||[])[i]);el.onchange=syncProfiles;
+ return {el,fill,refresh:()=>del.hidden=!saved.includes(el.value)}});
+function valuesB(){return fields.map(f=>f.el.value)}
+function restoreB(v){fields.forEach((f,i)=>f.fill((v||[])[i]))}
+$('#bReset').onclick=()=>{restoreB();syncProfiles()};
+  function activeNegative(){var n=mode()==='restore'?restoration.negative:templates.negative;if($('#lighting').value!=='original'||$('#scene').value!=='original')n=n.replace(/(?:altered lighting|incorrect lighting|unnatural shadows),?\s*/gi,'');if($('#scene').value!=='original')n=n.replace(/(?:changed background|altered background|changed environment),?\s*/gi,'');if($('#frame').value!=='original')n=n.replace(/(?:incorrect perspective|altered perspective|changed framing),?\s*/gi,'');const v=valuesB();if(v.some((x,i)=>x&&i!==1&&i<6))n=n.replace(/(?:modified|altered|changed) hairstyle,?\s*/gi,'');if(v[1])n=n.replace(/(?:different|changed|altered) hair color,?\s*/gi,'');return n;}
   function renderNegative(){ $('#negText').textContent=activeNegative(); }
-  function syncProfiles(){$("#sideHelp").textContent=views[$("#side").value][1];sceneUI();$('#lensHelp').textContent=LENS_HELP[$('#camera').value][Number($('#lens').value)]+' · Referencia estética; el encuadre se controla por separado.'; $('#outfitFields').hidden=mode()==='restore';write('kairos.v5.profiles',{mode:mode(),side:$('#side').value,camera:$('#camera').value,lens:Number($('#lens').value),lighting:$('#lighting').value,scene:$('#scene').value,frame:$('#frame').value,sceneName:$('#sceneName').value,sceneDesc:$('#sceneDesc').value});invalidate();renderNegative();}
+  function syncProfiles(){fields.forEach(f=>f.refresh());const count=valuesB().filter(Boolean).length;$('#bCount').textContent=count?count+' cambios':'Original';$("#sideHelp").textContent=views[$("#side").value][1];sceneUI();$('#lensHelp').textContent=LENS_HELP[$('#camera').value][Number($('#lens').value)]+' · Referencia estética; el encuadre se controla por separado.'; $('#outfitFields').hidden=mode()==='restore';write('kairos.v5.profiles',{beauty:valuesB(),mode:mode(),side:$('#side').value,camera:$('#camera').value,lens:Number($('#lens').value),lighting:$('#lighting').value,scene:$('#scene').value,frame:$('#frame').value,sceneName:$('#sceneName').value,sceneDesc:$('#sceneDesc').value});invalidate();renderNegative();}
   $('#workMode').value=prefs.mode==='restore'?'restore':'fashion';
   $('#camera').value=CAMERAS[prefs.camera]?prefs.camera:'sony';
   $('#lighting').value=LIGHTS[prefs.lighting]?prefs.lighting:'original';
@@ -556,7 +586,14 @@ Soft natural skin texture, balanced skin tones, subtle professional photographic
     var out=base.replace(/Sony Alpha 9 III, Sony FE 24-70mm f\/2\.8 GM II|Hasselblad X2D II 100C medium-format photographic aesthetic, Hasselblad XCD 35-100mm f\/2\.8-4 E lens/g,pair);
     if(out.indexOf(pair)===-1)out+='\n\n'+pair;
     var changes=[];if(work==='fashion')changes.push('requested clothing');if(changeScene)changes.push('selected background and environment');if(changeFrame)changes.push('selected framing');if(changeLight)changes.push('lighting appropriate to the selected profile and scene');
-    if(changeScene||changeFrame||changeLight){
+    const v=valuesB(),selected=v.map((x,i)=>x?groups[i][1]+': '+x:'').filter(Boolean);
+    if(selected.length){
+      if(v.some((x,i)=>x&&i!==1&&i<6))out=out.replace('hairstyle, ','');
+      if(v[1])out=out.replace('hair color, ','');
+      changes.push('specified styling');
+      out+='\n\nApply '+selected.join(', ')+'. Keep all unspecified hair and makeup details unchanged. Preserve facial structure and expression.';
+    }
+    if(selected.length||changeScene||changeFrame||changeLight){
       out=out.replace('Modify only the subject’s clothing.','Modify only the '+changes.join(', ')+'.');
       out=out.replace('Preserve the exact original background, environment, objects, lighting direction, light intensity, shadows, camera angle, perspective, framing, aspect ratio and photographic composition.', 'Preserve '+[!changeScene?'the original background, environment and objects':'the subject and personal accessories',!changeLight?'original lighting direction, intensity and shadows':'',!changeFrame?'original camera angle, perspective, framing and composition':'realistic perspective and natural proportions','original aspect ratio where possible'].filter(Boolean).join(', ')+'.');
       out=out.replace('Preserve the original clothing, accessories, pose, background, environment, objects, camera angle, perspective, framing and aspect ratio.','Preserve the original clothing, personal accessories and pose'+(!changeScene?', background, environment and objects':'')+(!changeFrame?', camera angle, perspective and framing':'')+'.');
@@ -664,7 +701,7 @@ Soft natural skin texture, balanced skin tones, subtle professional photographic
   function libraryJson() {
     return JSON.stringify({
       app: 'KAIROS Universal Prompt Studio',
-      version: '5.2',
+      version: '5.3',
       type: 'wardrobe-library',
       exportedAt: new Date().toISOString(),
       items: library
@@ -728,7 +765,7 @@ Soft natural skin texture, balanced skin tones, subtle professional photographic
   /* ---------- Historial ---------- */
   function pushHistory(desc, positive) {
     if (history.length && history[0].desc === desc && history[0].positive === positive) return;
-    history.unshift({ id: uid(), desc: desc, positive: positive, createdAt: Date.now(), mode:mode(), side:$('#side').value, camera:$('#camera').value, lens:$('#lens').value, lighting:$('#lighting').value,scene:$('#scene').value,frame:$('#frame').value,sceneDesc:sceneText(),sceneName:$('#sceneName').value,negative:activeNegative() });
+    history.unshift({ id: uid(), desc: desc, positive: positive, createdAt: Date.now(), beauty:valuesB(),mode:mode(), side:$('#side').value, camera:$('#camera').value, lens:$('#lens').value, lighting:$('#lighting').value,scene:$('#scene').value,frame:$('#frame').value,sceneDesc:sceneText(),sceneName:$('#sceneName').value,negative:activeNegative() });
     if (history.length > HISTORY_MAX) history = history.slice(0, HISTORY_MAX);
     write(KEYS.history, history);
     renderHistory();
@@ -755,7 +792,7 @@ Soft natural skin texture, balanced skin tones, subtle professional photographic
         h('p', { class: 'row-text clamp3' }, item.desc),
         h('div', { class: 'row-actions' },
           copyBtn,
-          h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: function () { $('#side').value=validView(item.side);$('#workMode').value=item.mode==='restore'?'restore':'fashion';if(item.mode!=='restore'){descEl.value=item.desc;write(KEYS.draft,item.desc);}if(CAMERAS[item.camera])$('#camera').value=item.camera;lenses(item.lens);if(LIGHTS[item.lighting])$('#lighting').value=item.lighting;fillScenes(item.scene);if(item.scene==='custom'||(item.scene&&item.scene!=='original'&&$('#scene').value==='original'&&item.sceneDesc)){$('#scene').value='custom';$('#sceneDesc').value=item.sceneDesc||'';$('#sceneName').value=item.sceneName||'';}$('#frame').value=FRAMES.some(function(x){return x[0]===item.frame;})?item.frame:'original';syncProfiles();go('studio'); } }, 'Usar'),
+          h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: function () { restoreB(item.beauty);$('#side').value=validView(item.side);$('#workMode').value=item.mode==='restore'?'restore':'fashion';if(item.mode!=='restore'){descEl.value=item.desc;write(KEYS.draft,item.desc);}if(CAMERAS[item.camera])$('#camera').value=item.camera;lenses(item.lens);if(LIGHTS[item.lighting])$('#lighting').value=item.lighting;fillScenes(item.scene);if(item.scene==='custom'||(item.scene&&item.scene!=='original'&&$('#scene').value==='original'&&item.sceneDesc)){$('#scene').value='custom';$('#sceneDesc').value=item.sceneDesc||'';$('#sceneName').value=item.sceneName||'';}$('#frame').value=FRAMES.some(function(x){return x[0]===item.frame;})?item.frame:'original';syncProfiles();go('studio'); } }, 'Usar'),
           h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: function () { removeHistory(item.id); } }, 'Eliminar')
         ),
         h('details', null,
