@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>KAIROS — Universal Prompt Studio</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="KAIROS Universal Prompt Studio 5.3 — FLUX Edition. Ensambla prompts de cambio de vestuario para FLUX.2 Klein en Draw Things. Sin IA, sin servidores, sin conexión.">
+<meta name="description" content="KAIROS Universal Prompt Studio 5.4 — FLUX Edition. Ensambla prompts de cambio de vestuario para FLUX.2 Klein en Draw Things. Sin IA, sin servidores, sin conexión.">
 <meta name="theme-color" content="#000000">
 <meta name="color-scheme" content="dark">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -179,6 +179,12 @@ details pre{margin:8px 0 0;white-space:pre-wrap;word-break:break-word;font:13px/
 }
 select{width:100%;min-height:48px;background:var(--surface);color:var(--ivory);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font:16px var(--sans);margin:0 0 12px} .profiles{border:1px solid var(--line);padding:16px;border-radius:16px;margin-bottom:18px} .profiles label{margin-top:6px}
 #sceneName{width:100%;background:var(--surface);color:var(--ivory);border:1px solid var(--line);border-radius:12px;padding:12px;font:16px var(--sans);margin-bottom:12px} #lensHelp{margin:-4px 0 16px} #editScene,#deleteScene{margin-bottom:12px}
+#studioPose{margin:18px 0}#studioPose summary{font-weight:600;cursor:pointer}#studioPose label{margin-top:14px}#studioPose input{width:100%;padding:12px;background:transparent;color:inherit;border:1px solid var(--line-strong);border-radius:12px;font-size:16px}
+#mannequins{display:flex;overflow-x:auto;gap:8px;margin:12px 0;scroll-snap-type:x proximity;padding:3px}
+#mannequins button{flex:0 0 100px;scroll-snap-align:start;background:transparent;border:1px solid var(--line-strong);border-radius:14px;color:var(--ivory);padding:6px;font:13px var(--sans)}
+#mannequins canvas{width:80px;display:block;margin:auto}
+#mannequins button[aria-pressed=true]{border-color:var(--gold-hi);background:#d6ac5822}
+#resetPose,#personal button{margin-top:10px}
 </style>
 </head>
 <body>
@@ -187,7 +193,7 @@ select{width:100%;min-height:48px;background:var(--surface);color:var(--ivory);b
   <header class="brand">
     <h1 class="wordmark">KAIROS</h1>
     <p class="sub">UNIVERSAL PROMPT STUDIO</p>
-    <p class="ver">Versión 5.3 — FLUX EDITION</p>
+    <p class="ver">Versión 5.4 — FLUX EDITION</p>
     <div class="rule" aria-hidden="true"></div>
   </header>
 
@@ -205,6 +211,19 @@ select{width:100%;min-height:48px;background:var(--surface);color:var(--ivory);b
 <details style="margin:16px 0" id="beauty"><summary style="cursor:pointer;font-weight:600">Cabello y maquillaje · <span id="bCount">Original</span></summary><div id="bList"></div><button type="button" class="btn btn-line btn-sm" id="bReset">Volver al original</button></details>
 <label class="field" for="lighting">Iluminación</label><select id="lighting"><option value="original">Original</option><option value="champagne">KAIROS Editorial Champagne</option><option value="cinematic">Cinematográfica</option><option value="natural">Luz natural suave</option></select>
 <p class="hint">Perfiles estéticos para FLUX; la resolución se configura en Draw Things.</p></div>
+<details id="studioPose">
+<summary>Poses y efectos · <span id="poseCount">Original</span></summary>
+<div id="poseInputs"></div>
+<div id="mannequins"></div>
+<div id="personal">
+<label class="field" for="poseName">Nombre de la pose</label><input type="text" id="poseName">
+<label class="field" for="poseText">Postura en inglés</label><textarea id="poseText" placeholder="Standing upright, hands loosely clasped behind the back"></textarea>
+<button type="button" class="btn btn-line btn-sm" id="savePose">Guardar pose</button>
+<button type="button" class="btn btn-ghost btn-sm" id="dropPose">Eliminar</button></div>
+<div id="poseOptions"></div>
+<p class="hint">La orientación elegida aquí tiene prioridad sobre la vista del vestuario. Para conservar la ropa, deja la descripción vacía.</p>
+<button type="button" class="btn btn-line btn-sm" id="resetPose">Restablecer poses y efectos</button>
+</details>
 <div id="outfitFields">
 <label class="field" for="side">Vista del vestuario</label>
 <select id="side" aria-describedby="sideHelp">
@@ -230,7 +249,7 @@ select{width:100%;min-height:48px;background:var(--surface);color:var(--ivory);b
         <h2 class="out-title">Prompt positivo</h2>
         <span class="out-tag" id="posTag"></span>
       </div>
-      <button class="btn btn-line btn-full" id="btnCopyPos" type="button" disabled>Copiar prompt positivo</button>
+      <div id="series"></div><button class="btn btn-line btn-full" id="btnCopyPos" type="button" disabled>Copiar prompt positivo</button>
       <p class="out-text empty clamp6" id="posText">Tu prompt aparece acá cuando pulses «Generar prompt».</p>
       <button class="link" id="togglePos" type="button" hidden>Ver completo</button>
     </article>
@@ -418,7 +437,7 @@ Soft natural skin texture, balanced skin tones, subtle professional photographic
     templates = { positive: DEFAULT_POSITIVE, negative: DEFAULT_NEGATIVE };
   }
   var library = cleanList(read(KEYS.library, []), ['id', 'description']);
-  var history = cleanList(read(KEYS.history, []), ['id', 'desc', 'positive']);
+  var history = cleanList(read(KEYS.history, []), ['id', 'positive']).filter(x=>typeof x.desc==='string');
   var current = null;
 
   /* ---------- Aviso y portapapeles ---------- */
@@ -526,7 +545,7 @@ Soft natural skin texture, balanced skin tones, subtle professional photographic
   $('#sceneFile').addEventListener('change',function(){var input=this,file=input.files[0];if(!file)return;var reader=new FileReader();reader.onload=function(){try{var data=JSON.parse(reader.result);if(data.type!=='kairos-scenes'||!Array.isArray(data.items))throw Error();var next=savedScenes.slice();data.items.forEach(function(x){if(x&&typeof x.name==='string'&&typeof x.description==='string'&&x.name.trim()&&x.description.trim()&&!next.some(function(y){return y.name===x.name&&y.description===x.description;}))next.push({id:'scene-'+uid(),name:x.name,description:x.description});});if(saveScenes(next)){fillScenes($('#scene').value);syncProfiles();toast('Escenarios importados');}}catch(e){toast('Archivo de escenarios inválido.','error');}input.value='';};reader.readAsText(file);});
   FRAMES.forEach(function(x){$('#frame').appendChild(h('option',{value:x[0]},x[1]));});
 
-  function invalidate(){current=null;$('#btnCopyPos').disabled=true;$('#posText').textContent='Genera un nuevo prompt.';$('#posText').classList.add('empty');$('#posTag').textContent='';$('#togglePos').hidden=true;}
+  function invalidate(){$('#series').replaceChildren();current=null;$('#btnCopyPos').disabled=true;$('#posText').textContent='Genera un nuevo prompt.';$('#posText').classList.add('empty');$('#posTag').textContent='';$('#togglePos').hidden=true;}
   function lenses(index){var el=$('#lens');el.textContent='';CAMERAS[$('#camera').value].lenses.forEach(function(l,i){el.appendChild(h('option',{value:String(i)},l[0]+' ('+LENS_HELP[$('#camera').value][i]+')'));});el.value=String(index||0);if(!el.value)el.value='0';}
   var views={
     original:['Original','Conserva la vista de la foto sin añadir instrucciones de orientación.',''],
@@ -570,9 +589,124 @@ const fields=groups.map(([title,key,data],i)=>{
 function valuesB(){return fields.map(f=>f.el.value)}
 function restoreB(v){fields.forEach((f,i)=>f.fill((v||[])[i]))}
 $('#bReset').onclick=()=>{restoreB();syncProfiles()};
-  function activeNegative(){var n=mode()==='restore'?restoration.negative:templates.negative;if($('#lighting').value!=='original'||$('#scene').value!=='original')n=n.replace(/(?:altered lighting|incorrect lighting|unnatural shadows),?\s*/gi,'');if($('#scene').value!=='original')n=n.replace(/(?:changed background|altered background|changed environment),?\s*/gi,'');if($('#frame').value!=='original')n=n.replace(/(?:incorrect perspective|altered perspective|changed framing),?\s*/gi,'');const v=valuesB();if(v.some((x,i)=>x&&i!==1&&i<6))n=n.replace(/(?:modified|altered|changed) hairstyle,?\s*/gi,'');if(v[1])n=n.replace(/(?:different|changed|altered) hair color,?\s*/gi,'');return n;}
+const arms=[
+['Relax','arms relaxed at the sides',[29,57,27,78,71,57,73,78]],
+['Cintura','left hand on waist, right arm relaxed',[28,57,26,78,83,50,61,61]],
+['Simétrica','both hands resting on the waist',[17,50,39,61,83,50,61,61]],
+['Portada','arms folded loosely below the chest',[28,57,65,46,72,57,35,46]],
+['Cabello','right fingertips near the temple, left arm relaxed',[16,40,40,17,72,57,74,78]],
+['Estiramiento','both arms reaching overhead, elbows soft',[22,14,35,-11,78,14,65,-11]]];
+const legs=[
+['Base','standing with feet hip-width apart',[40,96,39,125,60,96,61,125]],
+['Paso','taking a natural stride, right foot forward',[31,94,20,125,64,96,78,120]],
+['Cruce','standing with ankles gently crossed',[46,96,57,125,54,96,43,125]],
+['Apoyo','weight on left leg, right knee relaxed and angled out',[29,94,44,122,59,96,59,125]],
+['Lateral','left leg extended to the side, toe touching the floor',[40,96,40,125,71,95,84,124]]];
+const poses=[], controls={}, rail=$('#mannequins');
+function selector(id,title,options,parent='#poseOptions'){
+ const el=h('select',{id});controls[id]=el;
+ options.forEach(([text,value])=>el.add(new Option(text,value)));
+ $(parent).append(h('label',{class:'field',for:id},title),el);
+ el.onchange=syncProfiles;return el;
+}
+const pick=selector('posture','Pose',[['Original (mantener postura)','']],'#poseInputs');
+function sketch(a,l){
+ const c=h('canvas',{width:200,height:320}),ctx=c.getContext('2d');
+ ctx.scale(2,2);ctx.translate(0,16);ctx.lineCap='round';ctx.lineJoin='round';
+ function line(points,w,color='#e7cb96'){
+ ctx.strokeStyle=color;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(...points[0]);points.slice(1).forEach(p=>ctx.lineTo(...p));ctx.stroke()}
+ const pt=(v,i)=>v.slice(i,i+2);
+ line([[50,20],[50,35]],7);
+ line([[50,13],[50,16]],18);
+ line([[50,36],[50,46],[50,64]],21,'#ad8960');
+ line([[36,34],[64,34]],10);
+ line([[42,67],[58,67]],14);
+ for(const i of [0,4]){
+ let foot=pt(l,i+2);
+ line([[i?58:42,68],pt(l,i),foot],9);
+ line([foot,[foot[0]+(i?6:-6),foot[1]+3]],6);
+ line([[i?64:36,34],pt(a,i),pt(a,i+2)],7,i?'#ffe7bf':'#d1aa78');
+ }return c;
+}
+legs.forEach(([stance,body,l])=>arms.forEach(([name,upper,a])=>{
+ const id='p'+poses.length,label=stance+' · '+name;
+ poses.push({id,name:label,description:body+', '+upper});
+ pick.add(new Option(label,id));
+ const btn=h('button',{type:'button'},sketch(a,l),label);
+ btn.onclick=()=>{pick.value=id;pick.onchange()};rail.append(btn);
+}));
+let customPoses=read('kairos.54.postures',[]);
+function fillPoses(id){
+ pick.options.length=31;
+ customPoses.forEach(x=>pick.add(new Option(x.name,x.id)));
+ pick.add(new Option('+ Nueva pose (escribir en inglés)','new'));pick.value=id||'';
+}
+function customValue(){return customPoses.find(x=>x.id===pick.value)}
+function openPose(){
+ const x=customValue();$('#poseName').value=x?x.name:'';$('#poseText').value=x?x.description:'';
+}
+pick.onchange=()=>{openPose();syncProfiles();revealPose()};
+function revealPose(){const el=rail.children[pick.selectedIndex-1];if(el)rail.scrollLeft=el.offsetLeft-rail.offsetLeft}
+$('#studioPose').ontoggle=revealPose;
+$('#poseText').oninput=$('#poseName').oninput=syncProfiles;
+$('#savePose').onclick=()=>{
+ const name=normalize($('#poseName').value),description=normalize($('#poseText').value);
+ if(!name||!description)return toast('Completa el nombre y la postura.','error');
+ const id=customValue()?pick.value:'user'+uid(),next=customPoses.filter(p=>p.id!==id).concat({id,name,description});
+ if(write('kairos.54.postures',next)){customPoses=next;fillPoses(id);syncProfiles();toast('Pose guardada')}
+};
+$('#dropPose').onclick=()=>{
+ if(!customValue()||!confirm('¿Eliminar esta pose?'))return;
+ const next=customPoses.filter(p=>p.id!==pick.value);
+ if(write('kairos.54.postures',next)){customPoses=next;fillPoses();openPose();syncProfiles()}
+};
+const original=['Original (sin cambios)',''];
+selector('orient','Orientación',[original,['Frontal (de frente)','front view'],['Perfil (de lado)','side profile'],['Tres cuartos (giro suave)','front three-quarter view'],['Tres cuartos trasera (espalda en diagonal)','rear three-quarter view'],['Trasera (de espalda)','back view']]);
+selector('mood','Expresión',[original,['Sonrisa (natural)','a relaxed smile'],['Seria (neutral)','a calm serious expression'],['Pensativa (suave)','a thoughtful expression'],['Editorial (segura)','a confident editorial expression']]);
+selector('eyes','Mirada',[original,['Cámara (directa)','toward the camera'],['Lateral (fuera de cuadro)','to the side'],['Arriba (ligera)','slightly upward'],['Abajo (ligera)','slightly downward']]);
+selector('sweat','Sudoración',[original,['1 · Leve (brillo sutil)','a faint natural sheen at the temples and neck'],['2 · Media (gotas pequeñas)','small scattered beads of perspiration on the forehead, neck and shoulders'],['3 · Alta (gotas y recorridos)','visible sweat beads and a few thin trails of perspiration on the face, neck and exposed skin after exercise']]);
+selector('fitZone','Contorno bajo ropa ajustada',[original,['Pecho (relieve de los pezones)','the nipple contours'],['Entrepierna (zona frontal)','the external crotch contours'],['Ambas zonas (si están visibles)','the nipple and external crotch contours']]);
+selector('batch','Sesión',[['Individual (una pose)',''],['3 poses (variar brazos y piernas)','3'],['5 poses (variar brazos y piernas)','5']]);
+function takePose(){
+ const r={};Object.keys(controls).forEach(k=>r[k]=controls[k].value);
+ r.poseName=$('#poseName').value;r.poseText=$('#poseText').value;return r
+}
+function loadPose(r={}){
+ fillPoses(r.posture);
+ Object.keys(controls).forEach(k=>controls[k].value=r[k]||'');
+ if(r.posture&&!pick.value)pick.value='new';
+ $('#poseName').value=r.poseName||'';$('#poseText').value=r.poseText||'';
+}
+loadPose(prefs.studio);
+$('#resetPose').onclick=()=>{loadPose();syncProfiles()};
+function poseInfo(){
+ const r=takePose(),p=poses.find(x=>x.id===r.posture);
+ const pose=p?p.description:r.posture?normalize(r.poseText):'';
+ const parts=[];
+ if(pose)parts.push('Pose: '+pose+'. Keep natural balance, accurate joints and two anatomically connected arms and legs. Adapt garment folds and contact shadows to this pose.');
+ if(r.orient)parts.push('Turn the subject to a '+r.orient+' while keeping the camera fixed. Show garment details only on their correct side.');
+ if(r.mood)parts.push('Facial expression: '+r.mood+'.');
+ if(r.eyes)parts.push('Direct the eyes '+r.eyes+' if visible, without forcing a head turn.');
+ if(r.sweat)parts.push('Show '+r.sweat+' only where visible. Preserve skin texture and clothing opacity.');
+ if(r.fitZone)parts.push('For the adult model, where tight clothing already fits closely, let opaque fabric subtly trace '+r.fitZone+' through realistic fabric tension. Keep full coverage, unchanged anatomy and the original viewing angle unless another view is selected.');
+ return {...r,moving:!!(pose||r.orient),parts}
+}
+function syncPose(){
+ const r=poseInfo();
+ $('#personal').hidden=!(customValue()||pick.value==='new');$('#dropPose').hidden=!customValue();
+ controls.batch.disabled=!$('#personal').hidden;if(controls.batch.disabled)controls.batch.value='';
+ $('#poseCount').textContent=(r.parts.length||controls.batch.value||pick.value)?(controls.batch.value?controls.batch.value+' poses':'Personalizado'):'Original';
+ Array.from(rail.children).forEach((el,i)=>el.setAttribute('aria-pressed',String(pick.value===poses[i].id)));
+ $('#side').disabled=!!r.orient;
+ $('#sideHelp').textContent=r.orient?'Se usa la orientación de Poses y efectos.':views[$('#side').value][1];
+}
+
+  function activeNegative(){var n=mode()==='restore'?restoration.negative:templates.negative;if($('#lighting').value!=='original'||$('#scene').value!=='original')n=n.replace(/(?:altered lighting|incorrect lighting|unnatural shadows),?\s*/gi,'');if($('#scene').value!=='original')n=n.replace(/(?:changed background|altered background|changed environment),?\s*/gi,'');if($('#frame').value!=='original')n=n.replace(/(?:incorrect perspective|altered perspective|changed framing),?\s*/gi,'');const v=valuesB();if(v.some((x,i)=>x&&i!==1&&i<6))n=n.replace(/(?:modified|altered|changed) hairstyle,?\s*/gi,'');if(v[1])n=n.replace(/(?:different|changed|altered) hair color,?\s*/gi,'');const r=poseInfo();
+ if(r.moving||r.batch)n=n.replace(/changed pose,?\s*/gi,'');
+ if(r.mood||r.eyes)n=n.replace(/(?:changed|altered) expression,?\s*/gi,'');
+ return n;}
   function renderNegative(){ $('#negText').textContent=activeNegative(); }
-  function syncProfiles(){fields.forEach(f=>f.refresh());const count=valuesB().filter(Boolean).length;$('#bCount').textContent=count?count+' cambios':'Original';$("#sideHelp").textContent=views[$("#side").value][1];sceneUI();$('#lensHelp').textContent=LENS_HELP[$('#camera').value][Number($('#lens').value)]+' · Referencia estética; el encuadre se controla por separado.'; $('#outfitFields').hidden=mode()==='restore';write('kairos.v5.profiles',{beauty:valuesB(),mode:mode(),side:$('#side').value,camera:$('#camera').value,lens:Number($('#lens').value),lighting:$('#lighting').value,scene:$('#scene').value,frame:$('#frame').value,sceneName:$('#sceneName').value,sceneDesc:$('#sceneDesc').value});invalidate();renderNegative();}
+  function syncProfiles(){fields.forEach(f=>f.refresh());const count=valuesB().filter(Boolean).length;$('#bCount').textContent=count?count+' cambios':'Original';$("#sideHelp").textContent=views[$("#side").value][1];syncPose();sceneUI();$('#lensHelp').textContent=LENS_HELP[$('#camera').value][Number($('#lens').value)]+' · Referencia estética; el encuadre se controla por separado.'; $('#outfitFields').hidden=mode()==='restore';write('kairos.v5.profiles',{studio:takePose(),beauty:valuesB(),mode:mode(),side:$('#side').value,camera:$('#camera').value,lens:Number($('#lens').value),lighting:$('#lighting').value,scene:$('#scene').value,frame:$('#frame').value,sceneName:$('#sceneName').value,sceneDesc:$('#sceneDesc').value});invalidate();renderNegative();}
   $('#workMode').value=prefs.mode==='restore'?'restore':'fashion';
   $('#camera').value=CAMERAS[prefs.camera]?prefs.camera:'sony';
   $('#lighting').value=LIGHTS[prefs.lighting]?prefs.lighting:'original';
@@ -593,7 +727,20 @@ $('#bReset').onclick=()=>{restoreB();syncProfiles()};
       changes.push('specified styling');
       out+='\n\nApply '+selected.join(', ')+'. Keep all unspecified hair and makeup details unchanged. Preserve facial structure and expression.';
     }
-    if(selected.length||changeScene||changeFrame||changeLight){
+    const r=poseInfo();
+    if(r.parts.length||(selected.length&&!desc)){
+      if(work==='fashion'&&!desc){
+        changes.splice(changes.indexOf('requested clothing'),1);
+        out=out.replace('NEW OUTFIT DESCRIPTION: '+TOKEN,'Keep the original outfit, materials, colors and accessories.').replace(TOKEN,'the original outfit');
+      }
+      if(r.moving){
+        out=out.replace('Preserve the exact original pose, body position, arm position, hand placement, leg position and head orientation.',r.posture?'':'Retain the original limb positions relative to the torso.');
+      }
+      if(r.mood||r.eyes)out=out.replace('facial expression, ',r.mood?'':'expression except for gaze, ');
+      if(r.parts.length)changes.push('selected pose or appearance details');
+      out+='\n\n'+r.parts.join(' ');
+    }
+    if(r.parts.length||selected.length||changeScene||changeFrame||changeLight){
       out=out.replace('Modify only the subject’s clothing.','Modify only the '+changes.join(', ')+'.');
       out=out.replace('Preserve the exact original background, environment, objects, lighting direction, light intensity, shadows, camera angle, perspective, framing, aspect ratio and photographic composition.', 'Preserve '+[!changeScene?'the original background, environment and objects':'the subject and personal accessories',!changeLight?'original lighting direction, intensity and shadows':'',!changeFrame?'original camera angle, perspective, framing and composition':'realistic perspective and natural proportions','original aspect ratio where possible'].filter(Boolean).join(', ')+'.');
       out=out.replace('Preserve the original clothing, accessories, pose, background, environment, objects, camera angle, perspective, framing and aspect ratio.','Preserve the original clothing, personal accessories and pose'+(!changeScene?', background, environment and objects':'')+(!changeFrame?', camera angle, perspective and framing':'')+'.');
@@ -602,10 +749,12 @@ $('#bReset').onclick=()=>{restoreB();syncProfiles()};
       out=out.replace('Restore and enhance the photograph without altering its original visual identity or composition.','Restore and enhance the photograph while preserving subject identity and respecting only the selected changes.');
       if(changeLight)out=out.replace('soft professional lighting adapted to the original environment and realistic shadows','professional lighting adapted to the selected environment');
     }
+    if(r.moving)out=out.replace('personal accessories and pose','personal accessories');
     var lightText=changeScene?(light==='original'?'Match the original lighting character where practical, adapting direction and shadows naturally to the new scene.':LIGHTS[light].replace('while retaining the original background','appropriate to the selected scene')):LIGHTS[light];
     var sceneInstruction=changeScene?'Replace the original background and environment with: '+sceneText()+'. Integrate the subject naturally with correct scale and contact shadows.':'Preserve original background and environment.';
     var frameInstruction=changeFrame?(FRAMES.find(function(x){return x[0]===frame;})||FRAMES[0])[2]+'. Adapt camera framing without changing anatomy.':'Preserve original framing and perspective; do not crop.';
-    return (work==='fashion'?viewPrompt():'')+out.split(TOKEN).join(desc)+'\n\n'+lens[1]+'. '+lightText+' '+sceneInstruction+' '+frameInstruction;
+    const view=work!=='fashion'||r.orient?'':r.moving?views[$('#side').value][2].replace(/Keep the rear three-quarter view.*?visible\./,'Use a rear three-quarter view.')+'\n\n':viewPrompt();
+    return view+out.split(TOKEN).join(desc)+'\n\n'+lens[1]+'. '+lightText+' '+sceneInstruction+' '+frameInstruction;
   }
   syncProfiles();
 
@@ -621,16 +770,24 @@ $('#bReset').onclick=()=>{restoreB();syncProfiles()};
   $('#btnGen').addEventListener('click', function () {
     if($('#scene').value==='custom'&&!sceneText()){toast('Describe el escenario personalizado.','error');return;}
     var desc = normalize(descEl.value);
-    if (!desc && mode()==='fashion') {
+    if(pick.value&&!$('#personal').hidden&&!normalize($('#poseText').value)){toast('Escribe la postura en inglés.','error');return}
+    if (!desc && mode()==='fashion'&&!poseInfo().parts.length&&!controls.batch.value&&!valuesB().some(Boolean)) {
       toast('Escribí la descripción del vestuario.', 'error');
       descEl.focus();
       return;
     }
     if(mode()==='restore')desc='Restauración fotográfica';
-    var positive=assemble(mode()==='restore'?restoration.positive:templates.positive,desc,$('#camera').value,Number($('#lens').value),$('#lighting').value,mode());
-    current = { desc: desc, positive: positive };
-    showPositive(positive);
-    pushHistory(desc, positive);
+    const initial=pick.value,total=Number(controls.batch.value)||1,start=Math.max(0,pick.selectedIndex-1);
+    const box=$('#series');box.replaceChildren();
+    for(let i=0;i<total;i++){
+      if(total>1)pick.value=poses[(start+i*7)%30].id;
+      const positive=assemble(mode()==='restore'?restoration.positive:templates.positive,desc,$('#camera').value,Number($('#lens').value),$('#lighting').value,mode());
+      const display=()=>{current={desc,positive};showPositive(positive);if(total>1)$('#posTag').textContent='Pose '+(i+1)+' de '+total};
+      if(!i)display();
+      if(total>1)box.append(h('button',{type:'button',class:'btn btn-line btn-sm',onclick:display},(i+1)+' · '+pick.selectedOptions[0].text));
+      pushHistory(desc,positive);
+    }
+    pick.value=initial;
     toast('Prompt generado');
     var card = $('#outPositive');
     var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -701,7 +858,7 @@ $('#bReset').onclick=()=>{restoreB();syncProfiles()};
   function libraryJson() {
     return JSON.stringify({
       app: 'KAIROS Universal Prompt Studio',
-      version: '5.3',
+      version: '5.4',
       type: 'wardrobe-library',
       exportedAt: new Date().toISOString(),
       items: library
@@ -765,7 +922,7 @@ $('#bReset').onclick=()=>{restoreB();syncProfiles()};
   /* ---------- Historial ---------- */
   function pushHistory(desc, positive) {
     if (history.length && history[0].desc === desc && history[0].positive === positive) return;
-    history.unshift({ id: uid(), desc: desc, positive: positive, createdAt: Date.now(), beauty:valuesB(),mode:mode(), side:$('#side').value, camera:$('#camera').value, lens:$('#lens').value, lighting:$('#lighting').value,scene:$('#scene').value,frame:$('#frame').value,sceneDesc:sceneText(),sceneName:$('#sceneName').value,negative:activeNegative() });
+    history.unshift({ id: uid(), desc: desc, positive: positive, createdAt: Date.now(), studio:{...takePose(),batch:''},beauty:valuesB(),mode:mode(), side:$('#side').value, camera:$('#camera').value, lens:$('#lens').value, lighting:$('#lighting').value,scene:$('#scene').value,frame:$('#frame').value,sceneDesc:sceneText(),sceneName:$('#sceneName').value,negative:activeNegative() });
     if (history.length > HISTORY_MAX) history = history.slice(0, HISTORY_MAX);
     write(KEYS.history, history);
     renderHistory();
@@ -789,10 +946,10 @@ $('#bReset').onclick=()=>{restoreB();syncProfiles()};
       copyBtn.addEventListener('click', function () { copyWith(copyBtn, item.positive, 'Prompt positivo copiado'); });
       list.appendChild(h('li', { class: 'row' },
         h('div', { class: 'row-meta' }, fmtDate(item.createdAt)+(item.mode==='restore'?'':' · '+views[validView(item.side)][0])),
-        h('p', { class: 'row-text clamp3' }, item.desc),
+        h('p', { class: 'row-text clamp3' }, (item.studio&&item.studio.posture?((poses.find(p=>p.id===item.studio.posture)||{}).name||item.studio.poseName||'Pose personalizada')+' · ':'')+(item.desc||'Vestuario original')),
         h('div', { class: 'row-actions' },
           copyBtn,
-          h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: function () { restoreB(item.beauty);$('#side').value=validView(item.side);$('#workMode').value=item.mode==='restore'?'restore':'fashion';if(item.mode!=='restore'){descEl.value=item.desc;write(KEYS.draft,item.desc);}if(CAMERAS[item.camera])$('#camera').value=item.camera;lenses(item.lens);if(LIGHTS[item.lighting])$('#lighting').value=item.lighting;fillScenes(item.scene);if(item.scene==='custom'||(item.scene&&item.scene!=='original'&&$('#scene').value==='original'&&item.sceneDesc)){$('#scene').value='custom';$('#sceneDesc').value=item.sceneDesc||'';$('#sceneName').value=item.sceneName||'';}$('#frame').value=FRAMES.some(function(x){return x[0]===item.frame;})?item.frame:'original';syncProfiles();go('studio'); } }, 'Usar'),
+          h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: function () { loadPose(item.studio);restoreB(item.beauty);$('#side').value=validView(item.side);$('#workMode').value=item.mode==='restore'?'restore':'fashion';if(item.mode!=='restore'){descEl.value=item.desc;write(KEYS.draft,item.desc);}if(CAMERAS[item.camera])$('#camera').value=item.camera;lenses(item.lens);if(LIGHTS[item.lighting])$('#lighting').value=item.lighting;fillScenes(item.scene);if(item.scene==='custom'||(item.scene&&item.scene!=='original'&&$('#scene').value==='original'&&item.sceneDesc)){$('#scene').value='custom';$('#sceneDesc').value=item.sceneDesc||'';$('#sceneName').value=item.sceneName||'';}$('#frame').value=FRAMES.some(function(x){return x[0]===item.frame;})?item.frame:'original';syncProfiles();go('studio'); } }, 'Usar'),
           h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: function () { removeHistory(item.id); } }, 'Eliminar')
         ),
         h('details', null,
