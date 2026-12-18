@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>KAIROS — Universal Prompt Studio</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="KAIROS Universal Prompt Studio 5.4 — FLUX Edition. Ensambla prompts de cambio de vestuario para FLUX.2 Klein en Draw Things. Sin IA, sin servidores, sin conexión.">
+<meta name="description" content="KAIROS Universal Prompt Studio 5.4.1 — FLUX Edition. Ensambla prompts de cambio de vestuario para FLUX.2 Klein en Draw Things. Sin IA, sin servidores, sin conexión.">
 <meta name="theme-color" content="#000000">
 <meta name="color-scheme" content="dark">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -193,7 +193,7 @@ select{width:100%;min-height:48px;background:var(--surface);color:var(--ivory);b
   <header class="brand">
     <h1 class="wordmark">KAIROS</h1>
     <p class="sub">UNIVERSAL PROMPT STUDIO</p>
-    <p class="ver">Versión 5.4 — FLUX EDITION</p>
+    <p class="ver">Versión 5.4.1 — FLUX EDITION</p>
     <div class="rule" aria-hidden="true"></div>
   </header>
 
@@ -243,6 +243,7 @@ select{width:100%;min-height:48px;background:var(--surface);color:var(--ivory);b
       <button class="btn btn-line" id="btnSave" type="button">Guardar vestuario</button>
     </div>
     </div><button class="btn btn-gold" id="btnGen" type="button">Generar prompt</button>
+    <button class="btn btn-line btn-full" type="button" id="resetStudio" style="margin-top:12px">Reiniciar todos los campos</button>
 
     <article class="out" id="outPositive">
       <div class="out-head">
@@ -802,6 +803,27 @@ function syncPose(){
     copyWith(this, activeNegative(), 'Prompt negativo copiado');
   });
 
+  $('#resetStudio').addEventListener('click', function () {
+    if (!window.confirm('¿Reiniciar todos los campos de Estudio? Se perderán los borradores sin guardar. Se conservarán la biblioteca, el historial, las plantillas y los estilos guardados.')) return;
+    editingScene = null;
+    descEl.value = '';
+    remove(KEYS.draft);
+    $('#sceneName').value = '';
+    $('#sceneDesc').value = '';
+    $('#workMode').value = 'fashion';
+    $('#camera').value = 'sony';
+    lenses(0);
+    fillScenes('original');
+    ['lighting', 'frame', 'side'].forEach(id => $('#'+id).value = 'original');
+    restoreB();
+    loadPose();
+    rail.scrollLeft = 0;
+    $('#studioPose').open = $('#beauty').open = false;
+    syncProfiles();
+    $('#workMode').scrollIntoView({block:'center'});
+    toast('Estudio reiniciado');
+  });
+
   $('#btnClear').addEventListener('click', function () {
     descEl.value = '';
     invalidate();
@@ -858,7 +880,7 @@ function syncPose(){
   function libraryJson() {
     return JSON.stringify({
       app: 'KAIROS Universal Prompt Studio',
-      version: '5.4',
+      version: '5.4.1',
       type: 'wardrobe-library',
       exportedAt: new Date().toISOString(),
       items: library
