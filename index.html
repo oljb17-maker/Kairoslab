@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>KAIROS — Universal Prompt Studio</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="KAIROS Universal Prompt Studio 5.5 — FLUX Edition. Ensambla prompts de cambio de vestuario para FLUX.2 Klein en Draw Things. Sin IA, sin servidores, sin conexión.">
+<meta name="description" content="KAIROS Universal Prompt Studio 5.6 — FLUX Edition. Ensambla prompts de vestuario, restauración y limpieza para FLUX.2 Klein en Draw Things. Sin IA, sin servidores, sin conexión.">
 <meta name="theme-color" content="#000000">
 <meta name="color-scheme" content="dark">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -187,6 +187,8 @@ select{width:100%;min-height:48px;background:var(--surface);color:var(--ivory);b
 #resetPose,#personal button{margin-top:10px}
 #studioPose>summary::after,#beauty>summary::after{content:"⌄";float:right;line-height:.7;font-size:20px}
 #studioPose[open]>summary::after,#beauty[open]>summary::after{transform:rotate(180deg)}
+#cleanupPanel label{display:flex;align-items:center;gap:12px;min-height:50px;padding:9px 0;border-top:1px solid var(--line);cursor:pointer}
+#cleanupPanel input{width:21px;height:21px;flex:none;accent-color:var(--gold)}
 </style>
 </head>
 <body>
@@ -195,14 +197,21 @@ select{width:100%;min-height:48px;background:var(--surface);color:var(--ivory);b
   <header class="brand">
     <h1 class="wordmark">KAIROS</h1>
     <p class="sub">UNIVERSAL PROMPT STUDIO</p>
-    <p class="ver">Versión 5.5 — FLUX EDITION</p>
+    <p class="ver">Versión 5.6 — FLUX EDITION</p>
     <div class="rule" aria-hidden="true"></div>
   </header>
 
   <!-- ESTUDIO -->
   <section class="view" id="view-studio">
     <div class="profiles">
-<label class="field" for="workMode">Modo de trabajo</label><select id="workMode"><option value="fashion">Outfit Transfer</option><option value="restore">Photo Restoration</option></select>
+<label class="field" for="workMode">Modo de trabajo</label><select id="workMode"><option value="fashion">Outfit Transfer</option><option value="restore">Photo Restoration</option><option value="cleanup">Limpieza de fotos</option></select>
+<div id="cleanupPanel" hidden>
+<p class="hint">Genera un prompt para quitar anuncios, precios, textos superpuestos, botones y bordes de capturas. Conserva las poses, la ropa y sus estampados.</p>
+<label><input type="checkbox" id="cleanPeople">Eliminar personas del fondo</label>
+<label><input type="checkbox" id="cleanObjects">Quitar objetos que tapan el vestuario</label>
+<label><input type="checkbox" id="cleanWhite">Usar fondo blanco</label>
+<p class="hint">Copia el prompt y úsalo con la foto en Draw Things. Las zonas ocultas se reconstruyen de forma aproximada.</p>
+</div><div id="photoControls">
 <div id="profilePanel">
 <label class="field" for="profile55">Perfil del prompt</label>
 <select id="profile55" aria-describedby="profileNote">
@@ -220,7 +229,7 @@ select{width:100%;min-height:48px;background:var(--surface);color:var(--ivory);b
 <button class="btn btn-ghost btn-sm" id="editScene" hidden>Editar escenario guardado</button> <button class="btn btn-danger btn-sm" id="deleteScene" hidden>Eliminar escenario</button>
 <details style="margin:16px 0" id="beauty"><summary style="cursor:pointer;font-weight:600">Cabello y maquillaje · <span id="bCount">Original</span></summary><div id="bList"></div><button type="button" class="btn btn-line btn-sm" id="bReset">Volver al original</button></details>
 <label class="field" for="lighting">Iluminación</label><select id="lighting"><option value="original">Original</option><option value="champagne">KAIROS Editorial Champagne</option><option value="cinematic">Cinematográfica</option><option value="natural">Luz natural suave</option></select>
-<p class="hint">Perfiles estéticos para FLUX; la resolución se configura en Draw Things.</p></div>
+<p class="hint">Perfiles estéticos para FLUX; la resolución se configura en Draw Things.</p></div></div>
 <details id="studioPose">
 <summary>Poses y efectos · <span id="poseCount">Original</span></summary>
 <div id="poseInputs"></div>
@@ -723,12 +732,34 @@ function syncPose(){
   }
   setProfile(prefs.profile);
   function briefProfile(){return mode()==='fashion' && $('#profile55').value!=='editorial'}
+  const cleanupIds=['cleanPeople','cleanObjects','cleanWhite'];
+  function cleanValues(){return cleanupIds.map(id=>!!$('#'+id).checked)}
+  function loadClean(values=[]){cleanupIds.forEach((id,i)=>$('#'+id).checked=!!values[i])}
+  function safeMode(value){return ['restore','cleanup'].includes(value)?value:'fashion'}
+  function cleanTitle(){
+    return ['Limpieza de foto',...['sin personas de fondo','sin obstáculos','fondo blanco'].filter((_,i)=>cleanValues()[i])].join(' · ');
+  }
+  function cleanPrompt(){
+    const [people,objects,white]=cleanValues();
+    return [
+      'Isolate the original photograph. Remove overlaid advertising, prices, captions, usernames, timestamps, stickers, social media icons, navigation bars, buttons and screenshot borders. Trim only empty interface margins. Keep the full visible photograph and its perspective.',
+      people?'Remove secondary people in the background. Keep all main subjects.':'Keep every person in the photo in their original position.',
+      objects?'Remove only separate objects blocking the outfit, including handheld items that obscure clothing. Keep hand positions, fingers and worn accessories intact.':'Keep handheld items and foreground objects unchanged.',
+      white?'Replace the scenery with a seamless white background. Preserve fine hair edges, subject lighting and subtle contact shadows.':'Preserve the original setting, lighting, exposure, colors and shadows.',
+      'Preserve faces, expressions, hair, skin tone, body proportions, exact poses and limb placement. Keep all visible clothing, seams, textures, prints, lettering on garments, accessories and footwear unchanged.',
+      'Reconstruct obscured areas only, continuing nearby details naturally. Leave all other pixels unchanged. Return a clean photograph without retouching.'
+    ].join('\n\n');
+  }
   function syncProfileUI(){
+    const cleaning=mode()==='cleanup';
+    $('#cleanupPanel').hidden=!cleaning;
+    $('#photoControls').hidden=cleaning;
+    $('#studioPose').hidden=cleaning;
     const key=$('#profile55').value;
     $('#profilePanel').hidden=mode()==='restore';
     $('#optics55').hidden=briefProfile();
     $('#profileNote').textContent=profileNotes[key];
-    $('#negProfile').textContent=briefProfile()?'Breve':mode()==='restore'?'Restauración':'Editorial';
+    $('#negProfile').textContent=cleaning?'Limpieza':briefProfile()?'Breve':mode()==='restore'?'Restauración':'Editorial';
   }
   function briefPrompt(desc,light){
     const v=valuesB(),r=poseInfo(),scene=$('#scene').value,frame=$('#frame').value;
@@ -762,7 +793,9 @@ function syncPose(){
     return [creative?'Create this variation of the reference photograph.':simple?'Keep the original photograph and modify only the subject’s clothing and requested accessories.':'Edit only the specified details of the reference photograph.',
       ...(creative?[directions.join(' '),identity.join(' ')]:[identity.join(' '),directions.join(' ')]),finish].join('\n\n');
   }
-  function activeNegative(){if(briefProfile()){
+  function activeNegative(){
+    if(mode()==='cleanup')return 'Advertising overlays, prices, captions, interface icons, screenshot borders, altered faces, changed hairstyle, distorted hands, extra limbs, changed pose, reshaped body, altered clothing, missing prints, missing accessories, cropped subjects, excessive retouching, reconstruction artifacts'+($('#cleanWhite').checked?'':', altered background scenery')+'.';
+    if(briefProfile()){
     const v=valuesB();
     return ['Different face','altered facial features',!v[6]&&'facial beautification','facial reconstruction','modified skin tone','altered age',!v.slice(0,6).some(Boolean)&&'changed hairstyle','body reshaping','altered body proportions','exaggerated curves','artificial skin','excessive retouching','distorted anatomy','extra limbs','deformed hands','CGI','cartoon'].filter(Boolean).join(', ')+'.';
   }var n=mode()==='restore'?restoration.negative:templates.negative;if($('#lighting').value!=='original'||$('#scene').value!=='original')n=n.replace(/(?:altered lighting|incorrect lighting|unnatural shadows),?\s*/gi,'');if($('#scene').value!=='original')n=n.replace(/(?:changed background|altered background|changed environment),?\s*/gi,'');if($('#frame').value!=='original')n=n.replace(/(?:incorrect perspective|altered perspective|changed framing),?\s*/gi,'');const v=valuesB();if(v.some((x,i)=>x&&i!==1&&i<6))n=n.replace(/(?:modified|altered|changed) hairstyle,?\s*/gi,'');if(v[1])n=n.replace(/(?:different|changed|altered) hair color,?\s*/gi,'');const r=poseInfo();
@@ -770,8 +803,10 @@ function syncPose(){
  if(r.mood||r.eyes)n=n.replace(/(?:changed|altered) expression,?\s*/gi,'');
  return n;}
   function renderNegative(){ $('#negText').textContent=activeNegative(); }
-  function syncProfiles(){syncProfileUI();fields.forEach(f=>f.refresh());const count=valuesB().filter(Boolean).length;$('#bCount').textContent=count?count+' cambios':'Original';$("#sideHelp").textContent=views[$("#side").value][1];syncPose();sceneUI();$('#lensHelp').textContent=LENS_HELP[$('#camera').value][Number($('#lens').value)]+' · Referencia estética; el encuadre se controla por separado.'; $('#outfitFields').hidden=mode()==='restore';write('kairos.v5.profiles',{profile:$('#profile55').value,studio:takePose(),beauty:valuesB(),mode:mode(),side:$('#side').value,camera:$('#camera').value,lens:Number($('#lens').value),lighting:$('#lighting').value,scene:$('#scene').value,frame:$('#frame').value,sceneName:$('#sceneName').value,sceneDesc:$('#sceneDesc').value});invalidate();renderNegative();}
-  $('#workMode').value=prefs.mode==='restore'?'restore':'fashion';
+  function syncProfiles(){syncProfileUI();fields.forEach(f=>f.refresh());const count=valuesB().filter(Boolean).length;$('#bCount').textContent=count?count+' cambios':'Original';$("#sideHelp").textContent=views[$("#side").value][1];syncPose();sceneUI();$('#lensHelp').textContent=LENS_HELP[$('#camera').value][Number($('#lens').value)]+' · Referencia estética; el encuadre se controla por separado.'; $('#outfitFields').hidden=mode()!=='fashion';write('kairos.v5.profiles',{cleanup:cleanValues(),profile:$('#profile55').value,studio:takePose(),beauty:valuesB(),mode:mode(),side:$('#side').value,camera:$('#camera').value,lens:Number($('#lens').value),lighting:$('#lighting').value,scene:$('#scene').value,frame:$('#frame').value,sceneName:$('#sceneName').value,sceneDesc:$('#sceneDesc').value});invalidate();renderNegative();}
+  loadClean(prefs.cleanup);
+  cleanupIds.forEach(id=>$('#'+id).addEventListener('change',syncProfiles));
+  $('#workMode').value=safeMode(prefs.mode);
   $('#camera').value=CAMERAS[prefs.camera]?prefs.camera:'sony';
   $('#lighting').value=LIGHTS[prefs.lighting]?prefs.lighting:'original';
   lenses(prefs.lens);fillScenes(prefs.scene);$('#frame').value=FRAMES.some(function(x){return x[0]===prefs.frame;})?prefs.frame:'original';$('#sceneName').value=prefs.sceneName||'';$('#sceneDesc').value=prefs.sceneDesc||'';renderScenes();
@@ -779,6 +814,7 @@ function syncPose(){
   ['profile55','workMode','side','lens','lighting','scene','frame'].forEach(function(id){$('#'+id).addEventListener('change',syncProfiles);});
   descEl.addEventListener('input',invalidate);['sceneName','sceneDesc'].forEach(function(id){$('#'+id).addEventListener('input',syncProfiles);});
   function assemble(base,desc,cam,lensIdx,light,work){
+    if(work==='cleanup')return cleanPrompt();
     if(briefProfile())return briefPrompt(desc,light);
     var lens=CAMERAS[cam].lenses[lensIdx],pair=CAMERAS[cam].name+', '+lens[0]+' lens';
     var scene=$('#scene').value,frame=$('#frame').value,changeScene=scene!=='original',changeFrame=frame!=='original',changeLight=light!=='original'||changeScene;
@@ -833,16 +869,19 @@ function syncPose(){
   }
 
   $('#btnGen').addEventListener('click', function () {
+    const cleaning=mode()==='cleanup';
+    let desc = cleaning ? cleanTitle() : normalize(descEl.value);
+    if(!cleaning){
     if($('#scene').value==='custom'&&!sceneText()){toast('Describe el escenario personalizado.','error');return;}
-    var desc = normalize(descEl.value);
     if(pick.value&&!$('#personal').hidden&&!normalize($('#poseText').value)){toast('Escribe la postura en inglés.','error');return}
     if (!desc && mode()==='fashion'&&!poseInfo().parts.length&&!controls.batch.value&&!valuesB().some(Boolean)&&!(briefProfile()&&['scene','lighting','frame'].some(k=>$('#'+k).value!=='original'))) {
       toast('Escribí la descripción del vestuario.', 'error');
       descEl.focus();
       return;
     }
+    }
     if(mode()==='restore')desc='Restauración fotográfica';
-    const initial=pick.value,total=Number(controls.batch.value)||1,start=Math.max(0,pick.selectedIndex-1);
+    const initial=pick.value,total=cleaning?1:Number(controls.batch.value)||1,start=Math.max(0,pick.selectedIndex-1);
     const box=$('#series');box.replaceChildren();
     for(let i=0;i<total;i++){
       if(total>1)pick.value=poses[(start+i*7)%30].id;
@@ -874,6 +913,7 @@ function syncPose(){
     remove(KEYS.draft);
     $('#sceneName').value = '';
     $('#sceneDesc').value = '';
+    loadClean();
     setProfile('fidelity');
     $('#workMode').value = 'fashion';
     $('#camera').value = 'sony';
@@ -945,7 +985,7 @@ function syncPose(){
   function libraryJson() {
     return JSON.stringify({
       app: 'KAIROS Universal Prompt Studio',
-      version: '5.5',
+      version: '5.6',
       type: 'wardrobe-library',
       exportedAt: new Date().toISOString(),
       items: library
@@ -1009,7 +1049,8 @@ function syncPose(){
   /* ---------- Historial ---------- */
   function pushHistory(desc, positive) {
     if (history.length && history[0].desc === desc && history[0].positive === positive) return;
-    history.unshift({ id: uid(), desc: desc, positive: positive, createdAt: Date.now(), profile:$('#profile55').value,studio:{...takePose(),batch:''},beauty:valuesB(),mode:mode(), side:$('#side').value, camera:$('#camera').value, lens:$('#lens').value, lighting:$('#lighting').value,scene:$('#scene').value,frame:$('#frame').value,sceneDesc:sceneText(),sceneName:$('#sceneName').value,negative:activeNegative() });
+    if(mode()==='cleanup')history.unshift({id:uid(),mode:'cleanup',cleanup:cleanValues(),desc,positive,negative:activeNegative(),createdAt:Date.now()});
+    else history.unshift({ id: uid(), desc: desc, positive: positive, createdAt: Date.now(), profile:$('#profile55').value,studio:{...takePose(),batch:''},beauty:valuesB(),mode:mode(), side:$('#side').value, camera:$('#camera').value, lens:$('#lens').value, lighting:$('#lighting').value,scene:$('#scene').value,frame:$('#frame').value,sceneDesc:sceneText(),sceneName:$('#sceneName').value,negative:activeNegative() });
     if (history.length > HISTORY_MAX) history = history.slice(0, HISTORY_MAX);
     write(KEYS.history, history);
     renderHistory();
@@ -1032,11 +1073,11 @@ function syncPose(){
       var copyBtn = h('button', { class: 'btn btn-line btn-sm', type: 'button' }, 'Copiar');
       copyBtn.addEventListener('click', function () { copyWith(copyBtn, item.positive, 'Prompt positivo copiado'); });
       list.appendChild(h('li', { class: 'row' },
-        h('div', { class: 'row-meta' }, fmtDate(item.createdAt)+(item.mode==='restore'?'':' · '+views[validView(item.side)][0])),
+        h('div', { class: 'row-meta' }, fmtDate(item.createdAt)+(safeMode(item.mode)!=='fashion'?'':' · '+views[validView(item.side)][0])),
         h('p', { class: 'row-text clamp3' }, (item.studio&&item.studio.posture?((poses.find(p=>p.id===item.studio.posture)||{}).name||item.studio.poseName||'Pose personalizada')+' · ':'')+(item.desc||'Vestuario original')),
         h('div', { class: 'row-actions' },
           copyBtn,
-          h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: function () { setProfile(item.profile||'editorial');loadPose(item.studio);restoreB(item.beauty);$('#side').value=validView(item.side);$('#workMode').value=item.mode==='restore'?'restore':'fashion';if(item.mode!=='restore'){descEl.value=item.desc;write(KEYS.draft,item.desc);}if(CAMERAS[item.camera])$('#camera').value=item.camera;lenses(item.lens);if(LIGHTS[item.lighting])$('#lighting').value=item.lighting;fillScenes(item.scene);if(item.scene==='custom'||(item.scene&&item.scene!=='original'&&$('#scene').value==='original'&&item.sceneDesc)){$('#scene').value='custom';$('#sceneDesc').value=item.sceneDesc||'';$('#sceneName').value=item.sceneName||'';}$('#frame').value=FRAMES.some(function(x){return x[0]===item.frame;})?item.frame:'original';syncProfiles();go('studio'); } }, 'Usar'),
+          h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: function () { if(item.mode==='cleanup'){loadClean(item.cleanup);$('#workMode').value='cleanup';syncProfiles();go('studio');return;}setProfile(item.profile||'editorial');loadPose(item.studio);restoreB(item.beauty);$('#side').value=validView(item.side);$('#workMode').value=item.mode==='restore'?'restore':'fashion';if(item.mode!=='restore'){descEl.value=item.desc;write(KEYS.draft,item.desc);}if(CAMERAS[item.camera])$('#camera').value=item.camera;lenses(item.lens);if(LIGHTS[item.lighting])$('#lighting').value=item.lighting;fillScenes(item.scene);if(item.scene==='custom'||(item.scene&&item.scene!=='original'&&$('#scene').value==='original'&&item.sceneDesc)){$('#scene').value='custom';$('#sceneDesc').value=item.sceneDesc||'';$('#sceneName').value=item.sceneName||'';}$('#frame').value=FRAMES.some(function(x){return x[0]===item.frame;})?item.frame:'original';syncProfiles();go('studio'); } }, 'Usar'),
           h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: function () { removeHistory(item.id); } }, 'Eliminar')
         ),
         h('details', null,
