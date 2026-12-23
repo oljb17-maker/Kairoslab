@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>KAIROS — Universal Prompt Studio</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="KAIROS Universal Prompt Studio 5.6 — FLUX Edition. Ensambla prompts de vestuario, restauración y limpieza para FLUX.2 Klein en Draw Things. Sin IA, sin servidores, sin conexión.">
+<meta name="description" content="KAIROS Universal Prompt Studio 5.6.1 — FLUX Edition. Ensambla prompts de vestuario, restauración y limpieza para FLUX.2 Klein en Draw Things. Sin IA, sin servidores, sin conexión.">
 <meta name="theme-color" content="#000000">
 <meta name="color-scheme" content="dark">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -189,6 +189,7 @@ select{width:100%;min-height:48px;background:var(--surface);color:var(--ivory);b
 #studioPose[open]>summary::after,#beauty[open]>summary::after{transform:rotate(180deg)}
 #cleanupPanel label{display:flex;align-items:center;gap:12px;min-height:50px;padding:9px 0;border-top:1px solid var(--line);cursor:pointer}
 #cleanupPanel input{width:21px;height:21px;flex:none;accent-color:var(--gold)}
+.selectAll{display:block;margin:0 0 6px auto;min-height:44px;padding:0 8px;touch-action:manipulation}
 </style>
 </head>
 <body>
@@ -197,7 +198,7 @@ select{width:100%;min-height:48px;background:var(--surface);color:var(--ivory);b
   <header class="brand">
     <h1 class="wordmark">KAIROS</h1>
     <p class="sub">UNIVERSAL PROMPT STUDIO</p>
-    <p class="ver">Versión 5.6 — FLUX EDITION</p>
+    <p class="ver">Versión 5.6.1 — FLUX EDITION</p>
     <div class="rule" aria-hidden="true"></div>
   </header>
 
@@ -225,7 +226,7 @@ select{width:100%;min-height:48px;background:var(--surface);color:var(--ivory);b
 <p class="hint" id="lensHelp"></p></div>
 <label class="field" for="frame">Encuadre fotográfico</label><select id="frame"></select>
 <label class="field" for="scene">Escenario</label><select id="scene"></select>
-<div id="customScene" hidden><label class="field" for="sceneName">Nombre del escenario</label><input id="sceneName" maxlength="80" placeholder="Ej.: Terraza mediterránea"><label class="field" for="sceneDesc">Descripción del escenario (preferiblemente en inglés)</label><textarea id="sceneDesc" rows="3" placeholder="Describe el lugar..."></textarea><div class="grid2"><button class="btn btn-line" id="saveScene">Guardar escenario</button><button class="btn btn-ghost" id="clearScene">Nuevo escenario</button></div></div>
+<div id="customScene" hidden><label class="field" for="sceneName">Nombre del escenario</label><input id="sceneName" maxlength="80" placeholder="Ej.: Terraza mediterránea"><label class="field" for="sceneDesc">Descripción del escenario (preferiblemente en inglés)</label><button class="link selectAll" id="all-sceneDesc" type="button" aria-controls="sceneDesc" aria-label="Seleccionar todo · escenario">Seleccionar todo</button><textarea id="sceneDesc" rows="3" placeholder="Describe el lugar..."></textarea><div class="grid2"><button class="btn btn-line" id="saveScene">Guardar escenario</button><button class="btn btn-ghost" id="clearScene">Nuevo escenario</button></div></div>
 <button class="btn btn-ghost btn-sm" id="editScene" hidden>Editar escenario guardado</button> <button class="btn btn-danger btn-sm" id="deleteScene" hidden>Eliminar escenario</button>
 <details style="margin:16px 0" id="beauty"><summary style="cursor:pointer;font-weight:600">Cabello y maquillaje · <span id="bCount">Original</span></summary><div id="bList"></div><button type="button" class="btn btn-line btn-sm" id="bReset">Volver al original</button></details>
 <label class="field" for="lighting">Iluminación</label><select id="lighting"><option value="original">Original</option><option value="champagne">KAIROS Editorial Champagne</option><option value="cinematic">Cinematográfica</option><option value="natural">Luz natural suave</option></select>
@@ -236,7 +237,7 @@ select{width:100%;min-height:48px;background:var(--surface);color:var(--ivory);b
 <div id="mannequins"></div>
 <div id="personal">
 <label class="field" for="poseName">Nombre de la pose</label><input type="text" id="poseName">
-<label class="field" for="poseText">Postura en inglés</label><textarea id="poseText" placeholder="Standing upright, hands loosely clasped behind the back"></textarea>
+<label class="field" for="poseText">Postura en inglés</label><button class="link selectAll" id="all-poseText" type="button" aria-controls="poseText" aria-label="Seleccionar todo · postura">Seleccionar todo</button><textarea id="poseText" placeholder="Standing upright, hands loosely clasped behind the back"></textarea>
 <button type="button" class="btn btn-line btn-sm" id="savePose">Guardar pose</button>
 <button type="button" class="btn btn-ghost btn-sm" id="dropPose">Eliminar</button></div>
 <div id="poseOptions"></div>
@@ -253,7 +254,7 @@ select{width:100%;min-height:48px;background:var(--surface);color:var(--ivory);b
 </select>
 <p class="hint" id="sideHelp" aria-live="polite"></p>
 <label class="field" for="desc">Descripción del vestuario (en inglés)</label>
-    <textarea id="desc" lang="en" autocapitalize="sentences" autocomplete="off" spellcheck="true"
+    <button class="link selectAll" id="all-desc" type="button" aria-controls="desc" aria-label="Seleccionar todo · descripción del vestuario">Seleccionar todo</button><textarea id="desc" lang="en" autocapitalize="sentences" autocomplete="off" spellcheck="true"
       placeholder="Ej.: a fitted black wool blazer over a white silk shirt, tailored charcoal trousers, polished leather loafers"></textarea>
     <p class="hint">Escribí solo la prenda. El resto del prompt se arma solo.</p>
 
@@ -270,7 +271,7 @@ select{width:100%;min-height:48px;background:var(--surface);color:var(--ivory);b
         <span class="out-tag" id="posTag"></span>
       </div>
       <div id="series"></div><button class="btn btn-line btn-full" id="btnCopyPos" type="button" disabled>Copiar prompt positivo</button>
-      <p class="out-text empty clamp6" id="posText">Tu prompt aparece acá cuando pulses «Generar prompt».</p>
+      <button class="link selectAll" id="all-posText" type="button" aria-controls="posText" aria-label="Seleccionar todo · prompt positivo" hidden>Seleccionar todo</button><p class="out-text empty clamp6" id="posText">Tu prompt aparece acá cuando pulses «Generar prompt».</p>
       <button class="link" id="togglePos" type="button" hidden>Ver completo</button>
     </article>
 
@@ -280,7 +281,7 @@ select{width:100%;min-height:48px;background:var(--surface);color:var(--ivory);b
         <span class="out-tag" id="negProfile">Universal</span>
       </div>
       <button class="btn btn-line btn-full" id="btnCopyNeg" type="button">Copiar prompt negativo</button>
-      <p class="out-text clamp6" id="negText"></p>
+      <button class="link selectAll" id="all-negText" type="button" aria-controls="negText" aria-label="Seleccionar todo · prompt negativo">Seleccionar todo</button><p class="out-text clamp6" id="negText"></p>
       <button class="link" id="toggleNeg" type="button">Ver completo</button>
     </article>
   </section>
@@ -317,13 +318,13 @@ select{width:100%;min-height:48px;background:var(--surface);color:var(--ivory);b
 
     <h3 class="sec" style="margin-top:8px">Plantilla positiva · Editorial</h3>
 <p class="hint">Las plantillas de vestuario guardadas se usan en Editorial. Fidelity y Creative generan sus propios prompts breves.</p>
-    <textarea class="tpl" id="tplPositive" spellcheck="false" autocapitalize="off" aria-label="Plantilla positiva"></textarea>
+    <button class="link selectAll" id="all-tplPositive" type="button" aria-controls="tplPositive" aria-label="Seleccionar todo · plantilla positiva">Seleccionar todo</button><textarea class="tpl" id="tplPositive" spellcheck="false" autocapitalize="off" aria-label="Plantilla positiva"></textarea>
 
     <h3 class="sec">Plantilla negativa</h3>
-    <textarea class="tpl" id="tplNegative" spellcheck="false" autocapitalize="off" aria-label="Plantilla negativa"></textarea>
+    <button class="link selectAll" id="all-tplNegative" type="button" aria-controls="tplNegative" aria-label="Seleccionar todo · plantilla negativa">Seleccionar todo</button><textarea class="tpl" id="tplNegative" spellcheck="false" autocapitalize="off" aria-label="Plantilla negativa"></textarea>
 
-    <h3 class="sec">Restauración — positivo</h3><textarea class="tpl" id="restPositive" spellcheck="false" aria-label="Restauración positivo"></textarea>
-<h3 class="sec">Restauración — negativo</h3><textarea class="tpl" id="restNegative" spellcheck="false" aria-label="Restauración negativo"></textarea>
+    <h3 class="sec">Restauración — positivo</h3><button class="link selectAll" id="all-restPositive" type="button" aria-controls="restPositive" aria-label="Seleccionar todo · restauración positiva">Seleccionar todo</button><textarea class="tpl" id="restPositive" spellcheck="false" aria-label="Restauración positivo"></textarea>
+<h3 class="sec">Restauración — negativo</h3><button class="link selectAll" id="all-restNegative" type="button" aria-controls="restNegative" aria-label="Seleccionar todo · restauración negativa">Seleccionar todo</button><textarea class="tpl" id="restNegative" spellcheck="false" aria-label="Restauración negativo"></textarea>
 <div class="stack" style="margin-top:18px">
       <button class="btn btn-gold" id="btnSaveTpl" type="button">Guardar plantillas</button>
       <button class="btn btn-danger btn-full" id="btnRestore" type="button">Restaurar plantillas originales</button>
@@ -566,7 +567,7 @@ Soft natural skin texture, balanced skin tones, subtle professional photographic
   $('#sceneFile').addEventListener('change',function(){var input=this,file=input.files[0];if(!file)return;var reader=new FileReader();reader.onload=function(){try{var data=JSON.parse(reader.result);if(data.type!=='kairos-scenes'||!Array.isArray(data.items))throw Error();var next=savedScenes.slice();data.items.forEach(function(x){if(x&&typeof x.name==='string'&&typeof x.description==='string'&&x.name.trim()&&x.description.trim()&&!next.some(function(y){return y.name===x.name&&y.description===x.description;}))next.push({id:'scene-'+uid(),name:x.name,description:x.description});});if(saveScenes(next)){fillScenes($('#scene').value);syncProfiles();toast('Escenarios importados');}}catch(e){toast('Archivo de escenarios inválido.','error');}input.value='';};reader.readAsText(file);});
   FRAMES.forEach(function(x){$('#frame').appendChild(h('option',{value:x[0]},x[1]));});
 
-  function invalidate(){$('#series').replaceChildren();current=null;$('#btnCopyPos').disabled=true;$('#posText').textContent='Genera un nuevo prompt.';$('#posText').classList.add('empty');$('#posTag').textContent='';$('#togglePos').hidden=true;}
+  function invalidate(){$('#series').replaceChildren();current=null;$('#btnCopyPos').disabled=true;$('#posText').textContent='Genera un nuevo prompt.';$('#posText').classList.add('empty');$('#posTag').textContent='';$('#all-posText').hidden=true;$('#togglePos').hidden=true;}
   function lenses(index){var el=$('#lens');el.textContent='';CAMERAS[$('#camera').value].lenses.forEach(function(l,i){el.appendChild(h('option',{value:String(i)},l[0]+' ('+LENS_HELP[$('#camera').value][i]+')'));});el.value=String(index||0);if(!el.value)el.value='0';}
   var views={
     original:['Original','Conserva la vista de la foto sin añadir instrucciones de orientación.',''],
@@ -750,6 +751,31 @@ function syncPose(){
       'Reconstruct obscured areas only, continuing nearby details naturally. Leave all other pixels unchanged. Return a clean photograph without retouching.'
     ].join('\n\n');
   }
+  // Keep focus and selection synchronous with the tap for mobile Safari.
+  function bindSelectAll(id, toggle) {
+    const button = $('#all-' + id), field = $('#' + id);
+    button.addEventListener('mousedown', event => event.preventDefault());
+    button.addEventListener('click', () => {
+      if (!toggle) {
+        field.focus();
+        field.select();
+        field.setSelectionRange(0, field.value.length);
+        return;
+      }
+      field.classList.remove('clamp6');
+      $(toggle).textContent = 'Ver menos';
+      const range = document.createRange();
+      range.selectNodeContents(field);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+    });
+  }
+  ['desc','sceneDesc','poseText','tplPositive','tplNegative','restPositive','restNegative']
+    .forEach(id => bindSelectAll(id));
+  bindSelectAll('posText', '#togglePos');
+  bindSelectAll('negText', '#toggleNeg');
+
   function syncProfileUI(){
     const cleaning=mode()==='cleanup';
     $('#cleanupPanel').hidden=!cleaning;
@@ -865,6 +891,7 @@ function syncPose(){
     el.classList.remove('empty');
     $('#btnCopyPos').disabled = false;
     $('#posTag').textContent = 'Listo para copiar';
+    $('#all-posText').hidden = false;
     $('#togglePos').hidden = false;
   }
 
@@ -985,7 +1012,7 @@ function syncPose(){
   function libraryJson() {
     return JSON.stringify({
       app: 'KAIROS Universal Prompt Studio',
-      version: '5.6',
+      version: '5.6.1',
       type: 'wardrobe-library',
       exportedAt: new Date().toISOString(),
       items: library
